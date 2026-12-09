@@ -46,14 +46,12 @@ struct ShelfRow: View {
 
 struct ShelfPlank: View {
     var body: some View {
+        // 跟 App 圖示一樣的扁平木板：上層木色、下層深色邊
         VStack(spacing: 0) {
-            LinearGradient(colors: [Color(red: 0.62, green: 0.43, blue: 0.26),
-                                    Color(red: 0.45, green: 0.29, blue: 0.16)],
-                           startPoint: .top, endPoint: .bottom)
+            Color(red: 150 / 255, green: 100 / 255, blue: 60 / 255)
                 .frame(height: 12)
-            LinearGradient(colors: [.black.opacity(0.22), .clear],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 8)
+            Color(red: 110 / 255, green: 70 / 255, blue: 40 / 255)
+                .frame(height: 4)
         }
         .padding(.horizontal, 10)
     }

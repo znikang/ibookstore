@@ -50,12 +50,17 @@
 | `version` | ✓ | 版本號（字串或數字）。以數字比較，`1.10` > `1.9`。變大就會出現更新圖示。 |
 | `author` | | 作者 |
 | `category` | | 對應 `categories[].id`；沒填歸到「未分類」，沒定義的分類以 id 當名稱顯示。 |
-| `cover` | | 封面圖網址；沒有就自動產生彩色封面。 |
+| `cover` | | 封面圖網址（PNG / JPEG，建議 2:3，例如 600×900）。可用相對路徑。沒填或載入失敗時，自動產生跟 App 圖示同風格的色塊封面。 |
 | `format` | | 副檔名（`pdf`、`txt`、`epub`…），沒填就從網址推斷。 |
 | `size` | | 檔案大小（bytes），伺服器沒回傳長度時用來算進度。 |
 | `secret` | | `true` 時這本書一同步就直接是秘密書，家長不用手動藏。 |
 
 閱讀使用系統的 Quick Look，支援 PDF、TXT、圖片、Office 文件等。EPUB 需要另外接閱讀器（見「之後可以做」）。
+
+### 自訂封面
+在書單的那本書加上 `cover`，例如 `"cover": "covers/moon-bakery.png"`（相對於書單 JSON 的位置）。
+封面下載一次後會存在手機上，離線也看得到。因為是用網址判斷，**換封面圖時請換檔名**（或在網址後加 `?v=2`），
+不然手機會繼續顯示舊的。範例見 `sample/covers/`。
 
 ### 發新版
 把新檔案放上去，把該書的 `version` 改大（例如 `1.2` → `1.3`）。使用者下拉同步後就會看到更新圖示。
@@ -70,7 +75,8 @@
 
 - **設定密碼**：設定頁 →「設定家長密碼」，或在書上長按 →「移到秘密書櫃」時會先要求設定。
 - **藏書**：在書上長按 →「移到秘密書櫃」。也可以在書單中寫 `"secret": true`。
-- **看秘密書**：在畫面頂端「我的書架」標題上**長按 1 秒**輸入密碼。畫面上沒有任何按鈕或提示會透露這個入口。
+- **看秘密書**：點右上角齒輪輸入密碼，或在「我的書架」標題上**長按 1 秒**。鎖住時畫面上不會出現任何秘密書相關的字樣。
+  （這兩種方法都寫在 App 的設定頁、支援頁和審核備註裡，符合 App Store 指南 2.3.1「不得有隱藏功能」的要求。）
 - **家長模式**：解鎖後頂端出現橘色提示條，秘密書帶有鎖頭標記。點提示條就會立刻上鎖。
 - **自動上鎖**：App 切到背景、回主畫面、鎖螢幕，或閒置 5 分鐘，就會自動上鎖。上鎖時會關掉正在看的秘密書和設定頁。
 - **設定頁也上鎖**：設了密碼後，要先輸入密碼才能進設定頁，小孩改不了書單網址，也刪不了書。
@@ -90,14 +96,17 @@ iBookstore/
   Services/Downloader.swift      有進度回報的下載器
   Services/SecretVault.swift     家長密碼、秘密清單、自動上鎖、防亂猜
   Services/Keychain.swift        Keychain 包裝
+  Services/CoverCache.swift      封面圖片下載與本機快取
   Views/ShelfView.swift          主畫面：分類標籤 + 垂直捲動的書架
   Views/ShelfRow.swift           書架的一層（書本 + 木板 + 書名）
   Views/BookCell.swift           單本書：狀態、更新圖示、長按選單
-  Views/BookCover.swift          封面（圖片或自動產生）
+  Views/BookCover.swift          封面（書單圖片或自動產生的色塊封面）
   Views/CategoryBar.swift        分類標籤列
   Views/SecretUnlockView.swift   密碼輸入 / 設定 / 變更
   Views/SettingsView.swift       設定頁
-sample/                          範例書單與範例 PDF
+sample/                          範例書單、範例 PDF、範例封面
+docs/                            支援頁與隱私權政策（GitHub Pages）
+APP_STORE.md                     上架資料與檢查清單
 ```
 
 ## 之後可以做

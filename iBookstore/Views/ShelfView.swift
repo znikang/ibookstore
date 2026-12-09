@@ -27,7 +27,7 @@ struct ShelfView: View {
                 Divider()
                 shelf
             }
-            .background(Color(.systemBackground))
+            .background(Color("ShelfBackground"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .task { await store.sync() }
