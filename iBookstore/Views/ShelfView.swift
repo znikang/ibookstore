@@ -116,7 +116,7 @@ struct ShelfView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             VStack(spacing: 1) {
-                Text("我的書架").font(.headline)
+                Text("I書架").font(.headline)
                 if store.isSyncing {
                     Text("同步中…").font(.caption2).foregroundStyle(.secondary)
                 } else if let last = store.lastSync {

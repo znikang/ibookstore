@@ -1,4 +1,4 @@
-# 上架準備：我的書架
+# 上架準備：I書架
 
 ## 0. 送審前檢查清單
 
@@ -33,8 +33,8 @@
 ## 2. App 資訊（繁體中文）
 
 **名稱**（30 字以內，全 App Store 唯一）
-- 首選：`我的書架`
-- 若被用掉：`我的書架 - 家庭書櫃`、`書架 Shelf`、`家用書架`
+- 首選：`I書架`
+- 若被用掉：`I書架 - 家庭書櫃`、`I書架 我的書櫃`、`I書架 Shelf`
 
 **副標題**（30 字以內）
 `同步書單・按需下載・家長秘密書櫃`
@@ -50,9 +50,9 @@
 
 **描述**
 ```
-我的書架是一個屬於你自己的書架。
+I書架是一個屬於你自己的書架。
 
-把書檔放在任何網址，寫一份簡單的書單，「我的書架」就會幫你依分類排好，用起來就像真的書架一樣。
+把書檔放在任何網址，寫一份簡單的書單，「I書架」就會幫你依分類排好，用起來就像真的書架一樣。
 
 ■ 同步你自己的書單
 ・在設定頁填入書單網址，下拉即可同步
@@ -111,7 +111,7 @@ App 本身沒有內建任何內容；書全部來自使用者自己填的書單�
 > 秘密書櫃有一個「長按標題」的入口，所以一定要在這裡寫清楚，不然很容易因為「隱藏功能」被退件。
 
 ```
-My Bookshelf is a personal bookshelf. Users enter the URL of a JSON book list (catalog); the app shows the books on category shelves and downloads a book only when tapped.
+I書架 (I Bookshelf) is a personal bookshelf. Users enter the URL of a JSON book list (catalog); the app shows the books on category shelves and downloads a book only when tapped.
 
 No login is required. A sample catalog is preloaded:
 https://raw.githubusercontent.com/znikang/ibookstore/main/sample/books.json
@@ -128,7 +128,7 @@ The app is often used on a parent's device that is lent to children. Parents can
 a. Settings > "設定家長密碼" (Set parental password). Enter any password of 4 or more characters twice.
 b. Long-press any book > "移到秘密書櫃" (Move to secret shelf). The book is hidden when the shelf is locked.
 c. The sample catalog also has one book marked "secret": true ("家長的書（秘密書櫃範例）"), which is hidden until unlocked.
-d. To unlock and see hidden books: tap the gear icon and enter the password. As a shortcut, the parent can also long-press the "我的書架" title for 1 second. Both methods are explained in the Settings screen, in the password setup screen, and on our support page.
+d. To unlock and see hidden books: tap the gear icon and enter the password. As a shortcut, the parent can also long-press the "I書架" title for 1 second. Both methods are explained in the Settings screen, in the password setup screen, and on our support page.
 e. While unlocked, an orange "家長模式" banner is shown at the top; tap it to lock again. The app also locks automatically when it goes to the background or after 5 minutes of inactivity.
 After a password is set, the Settings screen also requires the password, so children cannot change the catalog URL or delete books.
 
