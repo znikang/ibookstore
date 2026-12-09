@@ -6,3 +6,8 @@ build/
 *.ipa
 *.dSYM.zip
 *.dSYM
+
+# 書單伺服器
+server/node_modules/
+server/data/
+server/.env

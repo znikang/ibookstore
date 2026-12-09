@@ -1,0 +1,39 @@
+# I書架 書單伺服器
+#
+# 1. 把 .env.example 複製成 .env，填好 DOMAIN 等設定
+# 2. docker compose up -d
+# 3. 打開 https://你的網域/admin/ 登入
+#
+# Caddy 會自動申請並更新 HTTPS 憑證（iOS 只能從 https 下載）。
+# 網域的 DNS 要先指到這台主機，而且 80、443 埠要對外開放。
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

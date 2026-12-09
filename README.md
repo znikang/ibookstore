@@ -16,6 +16,11 @@
 
 預設書單是本 repo 的 `sample/books.json`（推到 GitHub `main` 分支後即可使用）。
 
+## 用網頁管理書單
+
+不想手寫 JSON 的話，`server/` 是一個可以自己架的書單管理後台：家人登入後就能在網頁上新增書、拖曳上傳 PDF 和封面、發新版。
+架設方式見 [server/README.md](server/README.md)。
+
 ## 書單格式
 
 ```json
@@ -106,6 +111,7 @@ iBookstore/
   Views/SettingsView.swift       設定頁
 sample/                          範例書單、範例 PDF、範例封面
 docs/                            支援頁與隱私權政策（GitHub Pages）
+server/                          書單伺服器＋網頁後台（自架，上傳書檔與封面）
 APP_STORE.md                     上架資料與檢查清單
 ```
 

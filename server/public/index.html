@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I書架 書單管理</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 登入 -->
+<section id="login" class="login" hidden>
+  <form id="login-form" class="login-card">
+    <img src="icon.png" alt="" width="72" height="72">
+    <h1>I書架 書單管理</h1>
+    <label>帳號<input name="username" autocomplete="username" required autofocus></label>
+    <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="form-error" id="login-error" role="alert"></p>
+    <button class="btn primary" type="submit">登入</button>
+  </form>
+</section>
+
+<!-- 主畫面 -->
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icon.png" alt="" width="32" height="32">
+      <button id="catalog-name" class="catalog-name" title="點一下修改書單名稱"></button>
+    </div>
+    <div class="feed">
+      <span class="feed-label">App 書單網址</span>
+      <code id="feed-url"></code>
+      <button class="btn small" id="copy-feed">複製</button>
+    </div>
+    <div class="user">
+      <details class="menu">
+        <summary class="btn small ghost">更多</summary>
+        <div class="menu-items">
+          <button data-action="categories">管理分類</button>
+          <button data-action="history">備份與還原</button>
+          <button data-action="import">匯入 books.json</button>
+          <button data-action="cleanup">清理沒用到的檔案</button>
+          <hr>
+          <button data-action="logout">登出 <span id="user-name"></span></button>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <nav class="toolbar">
+    <div class="chips" id="chips" role="tablist"></div>
+    <div class="toolbar-right">
+      <input type="search" id="search" placeholder="搜尋書名或作者" aria-label="搜尋">
+      <button class="btn primary" id="add-book">＋ 新增書</button>
+    </div>
+  </nav>
+
+  <main>
+    <p class="hint" id="order-hint">拖曳書本可以調整順序，App 書架會照這個順序排列。</p>
+    <div class="shelf" id="shelf"></div>
+    <div class="empty" id="empty" hidden>
+      <p>這裡還沒有書。</p>
+      <button class="btn primary" id="add-book-empty">＋ 新增第一本書</button>
+    </div>
+  </main>
+</div>
+
+<!-- 書的編輯抽屜 -->
+<aside id="drawer" class="drawer" hidden aria-modal="true" role="dialog" aria-labelledby="drawer-title">
+  <div class="drawer-backdrop" data-close></div>
+  <form class="drawer-panel" id="book-form" novalidate>
+    <header class="drawer-head">
+      <h2 id="drawer-title">編輯書</h2>
+      <button type="button" class="icon-btn" data-close aria-label="關閉">✕</button>
+    </header>
+
+    <div class="drawer-body">
+      <div class="uploads">
+        <div class="drop cover-drop" id="cover-drop" tabindex="0">
+          <div class="cover-preview" id="cover-preview"></div>
+          <div class="drop-text">
+            <strong>封面</strong>
+            <span>拖曳圖片到這裡，或點一下選擇</span>
+            <small>PNG / JPEG / WebP，建議 2:3（例如 600×900）</small>
+            <button type="button" class="link" id="cover-remove" hidden>移除封面，改用自動封面</button>
+          </div>
+          <input type="file" id="cover-input" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="progress" hidden><div></div></div>
+        </div>
+
+        <div class="drop file-drop" id="file-drop" tabindex="0">
+          <div class="file-icon" id="file-icon">PDF</div>
+          <div class="drop-text">
+            <strong>書檔</strong>
+            <span id="file-status">拖曳書檔到這裡，或點一下選擇</span>
+            <small>PDF、EPUB、TXT、Office 文件等</small>
+          </div>
+          <input type="file" id="file-input" hidden>
+          <div class="progress" hidden><div></div></div>
+        </div>
+        <div class="new-version" id="new-version" hidden>
+          <label>這次上傳的版本號
+            <input id="upload-version" pattern="[0-9A-Za-z][0-9A-Za-z.\-]*" maxlength="32">
+          </label>
+          <p>版本號變大，App 上已下載這本書的人就會看到更新圖示。</p>
+          <div class="row">
+            <button type="button" class="btn small" id="upload-cancel">取消</button>
+            <button type="button" class="btn small primary" id="upload-confirm">上傳</button>
+          </div>
+        </div>
+      </div>
+
+      <label>書名<input name="title" required maxlength="200"></label>
+      <label>作者<input name="author" maxlength="100"></label>
+      <div class="row">
+        <label class="grow">分類<select name="category"></select></label>
+        <label class="version-field">版本<input name="version" maxlength="32" pattern="[0-9A-Za-z][0-9A-Za-z.\-]*"></label>
+      </div>
+      <label>簡介<textarea name="summary" rows="3" maxlength="2000"></textarea></label>
+
+      <label class="switch">
+        <input type="checkbox" name="secret">
+        <span class="switch-ui"></span>
+        <span>
+          <strong>秘密書</strong>
+          <small>App 上沒輸入家長密碼時完全看不到這本書</small>
+        </span>
+      </label>
+
+      <details class="advanced">
+        <summary>進階</summary>
+        <label>ID（建立後不能改）<input name="id" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="自動產生"></label>
+        <p class="meta" id="book-meta"></p>
+      </details>
+
+      <p class="form-error" id="book-error" role="alert"></p>
+    </div>
+
+    <footer class="drawer-foot">
+      <button type="button" class="btn danger ghost" id="delete-book">刪除這本書</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>取消</button>
+      <button type="submit" class="btn primary" id="save-book">儲存</button>
+    </footer>
+  </form>
+</aside>
+
+<!-- 通用對話框 -->
+<dialog id="modal" class="modal">
+  <form method="dialog" class="modal-card">
+    <header class="drawer-head">
+      <h2 id="modal-title"></h2>
+      <button class="icon-btn" value="cancel" aria-label="關閉">✕</button>
+    </header>
+    <div class="modal-body" id="modal-body"></div>
+    <footer class="drawer-foot" id="modal-foot"></footer>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input type="file" id="import-input" accept="application/json,.json" hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
