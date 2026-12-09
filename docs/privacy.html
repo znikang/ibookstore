@@ -21,6 +21,10 @@
   <li>本 App 不會讀取你的聯絡人、相片、位置或其他裝置資料。</li>
 </ul>
 
+<h2>相機</h2>
+<p>只有在你按下「設定 → 掃描 QR Code」時，本 App 才會使用相機，用來讀取書單設定的 QR Code。
+相機畫面只在裝置上即時辨識，不會拍照、錄影、儲存或上傳。你可以隨時在 iOS 的「設定 → I我家書架」關閉相機權限，改用相機 App 掃描或手動輸入書單網址。</p>
+
 <h2>只存在你裝置上的資料</h2>
 <ul>
   <li><strong>書單網址與下載的書</strong>：存在本 App 的私有空間，不會備份到 iCloud，刪除 App 時一併刪除。</li>
@@ -32,6 +36,7 @@
 <p>本 App 只會連線到<strong>你在設定頁填寫的書單網址</strong>，以及書單中列出的書檔與封面網址，用來同步書單和下載書。
 這些網站由你或書單提供者管理，它們可能會依各自的政策記錄一般的連線紀錄（例如 IP 位址）。
 預設的範例書單放在 GitHub（raw.githubusercontent.com）。</p>
+<p>另外，本 App 會向 Apple 的 App Store（itunes.apple.com）查詢 I我家書架 的最新版本號，用來提示你更新。這個查詢只包含 App 的識別碼與地區，不含任何個人資料。</p>
 
 <h2>兒童</h2>
 <p>本 App 不會收集任何人的個人資料，包括兒童。秘密書櫃功能是讓家長在共用裝置上把不適合兒童的書藏起來。</p>
@@ -49,6 +54,8 @@
   <li>Your catalog URL and downloaded books stay in the app's private storage on your device and are excluded from iCloud backup.</li>
   <li>The parental password is stored only as a salted hash in the device Keychain; we cannot see or recover it. The list of hidden books is also kept in the Keychain on your device.</li>
   <li>The app only connects to the catalog URL you enter and the book/cover URLs listed in that catalog. Those servers are operated by you or the catalog provider and may keep standard access logs under their own policies.</li>
+  <li>The app checks Apple's App Store (itunes.apple.com) for a newer version of the app. The request contains only the app's identifier and region.</li>
+  <li>The camera is used only when you tap "Scan QR code" in Settings, to read a catalog setup QR code on the device. Nothing is photographed, recorded, stored, or uploaded.</li>
   <li>Contact: <a href="https://github.com/znikang/ibookstore/issues">GitHub Issues</a>.</li>
 </ul>
 </div>
