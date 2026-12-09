@@ -1,6 +1,6 @@
 'use strict';
 
-/* I書架 書單管理後台（不依賴任何框架） */
+/* I我家書架 書單管理後台（不依賴任何框架） */
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -174,7 +174,7 @@ function render() {
   if (!snap) return;
   const { catalog } = snap;
   $('#catalog-name').textContent = catalog.name;
-  document.title = `${catalog.name} – I書架 書單管理`;
+  document.title = `${catalog.name} – I我家書架 書單管理`;
   $('#feed-url').textContent = `${location.origin}/books.json`;
 
   // 分類標籤
@@ -765,9 +765,9 @@ async function showSetupCard() {
     ${insecure ? `<p class="warn-box">⚠️ 目前是用 <code>${esc(location.origin)}</code> 開啟後台。iOS 只能從 https 下載書，請改用 https 網址開啟後台再產生 QR Code。</p>` : ''}
     <div class="qr-grid">
       <div class="qr-block">
-        <h3>設定 I書架</h3>
+        <h3>設定 I我家書架</h3>
         <div class="qr">${appSVG}</div>
-        <p>用 iPhone / iPad 的<strong>相機 App</strong> 掃描，會打開 I書架 並設定好書單。也可以在 App 的「設定 → 掃描 QR Code」掃。</p>
+        <p>用 iPhone / iPad 的<strong>相機 App</strong> 掃描，會打開 I我家書架 並設定好書單。也可以在 App 的「設定 → 掃描 QR Code」掃。</p>
         <code class="small-url">${esc(location.origin)}/books.json</code>
       </div>
       <div class="qr-block" id="wifi-block">
@@ -823,8 +823,8 @@ function printSetupCard(appSVG, wifi) {
     <section><div class="n">${n}</div><h2>${title}</h2><div class="qr">${svg}</div>${lines.map((l) => `<p>${l}</p>`).join('')}</section>`;
   const steps = [];
   if (wifi) steps.push(step(steps.length + 1, '連上 Wi-Fi', wifi.svg, [`網路：<strong>${esc(wifi.ssid)}</strong>`, '用相機掃描，點「加入」']));
-  steps.push(step(steps.length + 1, '設定 I書架', appSVG, ['先從 App Store 安裝 I書架', '用相機掃描，點「在 I書架 中打開」']));
-  win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>I書架 設定卡</title>
+  steps.push(step(steps.length + 1, '設定 I我家書架', appSVG, ['先從 App Store 安裝 I我家書架', '用相機掃描，點「在 I我家書架 中打開」']));
+  win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>I我家書架 設定卡</title>
 <style>
   @page { margin: 14mm; }
   body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #2b2520; margin: 0; }

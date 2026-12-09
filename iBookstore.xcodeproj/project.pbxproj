@@ -209,9 +209,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iBookstore/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "I書架";
-				INFOPLIST_KEY_NSCameraUsageDescription = "掃描書單 QR Code，自動設定書單網址";
+				INFOPLIST_KEY_CFBundleDisplayName = "I我家書架";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "掃描書單 QR Code，自動設定書單網址";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -241,9 +241,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iBookstore/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "I書架";
-				INFOPLIST_KEY_NSCameraUsageDescription = "掃描書單 QR Code，自動設定書單網址";
+				INFOPLIST_KEY_CFBundleDisplayName = "I我家書架";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "掃描書單 QR Code，自動設定書單網址";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

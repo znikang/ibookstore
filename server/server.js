@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * I書架 書單伺服器
+ * I我家書架 書單伺服器
  *
  * 公開：
  *   GET  /books.json            App 讀取的書單
@@ -463,7 +463,7 @@ function createApp() {
   app.get('/api/me', (req, res) => res.json({ user: req.user, maxBookMB: MAX_BOOK_MB }));
   app.get('/api/catalog', (req, res) => res.json(snapshot()));
 
-  // 產生 QR Code（SVG）：I書架 設定連結、Wi-Fi 連線資訊
+  // 產生 QR Code（SVG）：I我家書架 設定連結、Wi-Fi 連線資訊
   app.post('/api/qr', async (req, res) => {
     const text = req.body?.text;
     if (typeof text !== 'string' || !text || text.length > 1000) throw new HttpError(400, 'QR Code 內容錯誤');
@@ -781,7 +781,7 @@ if (require.main === module) {
     loadCatalog();
     bootstrapAdmin();
     createApp().listen(PORT, HOST, () => {
-      console.log(`I書架 書單伺服器：http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/admin/`);
+      console.log(`I我家書架 書單伺服器：http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/admin/`);
       console.log(`資料夾：${DATA_DIR}`);
     });
   }

@@ -32,7 +32,7 @@ struct QRScannerSheet: View {
             ContentUnavailableView {
                 Label("沒有相機權限", systemImage: "camera.fill")
             } description: {
-                Text("請到「設定 → I書架」打開相機權限。也可以直接用 iPhone 的相機 App 掃 QR Code。")
+                Text("請到「設定 → I我家書架」打開相機權限。也可以直接用 iPhone 的相機 App 掃 QR Code。")
             } actions: {
                 Button("打開設定") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {

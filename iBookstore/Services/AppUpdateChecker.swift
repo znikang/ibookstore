@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import Observation
 
-/// 檢查 App Store 上有沒有 I書架 的新版本。
+/// 檢查 App Store 上有沒有 I我家書架 的新版本。
 ///
 /// 使用 Apple 公開的 iTunes Lookup API（`https://itunes.apple.com/lookup?bundleId=...`），
 /// 不需要自己的伺服器。App 還沒上架時查不到資料，就什麼都不顯示。
@@ -67,7 +67,7 @@ final class AppUpdateChecker {
                   Self.compare(result.version, currentVersion) == .orderedDescending,
                   let storeURL = URL(string: result.trackViewUrl) else {
                 available = nil
-                lastResult = response.results.isEmpty ? "App Store 上還查不到 I書架" : "已經是最新版本"
+                lastResult = response.results.isEmpty ? "App Store 上還查不到 I我家書架" : "已經是最新版本"
                 return
             }
             // 這台裝置的 iOS 太舊、裝不了新版時就不提示

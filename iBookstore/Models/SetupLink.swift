@@ -4,7 +4,7 @@ import Foundation
 ///
 ///     ibookstore://setup?catalog=<書單網址（URL 編碼）>
 ///
-/// 用 iPhone 相機 App 掃到這種 QR Code 會直接打開 I書架。
+/// 用 iPhone 相機 App 掃到這種 QR Code 會直接打開 I我家書架。
 /// App 內的掃描器也接受直接是 https 書單網址的 QR Code。
 enum SetupLink {
     static let scheme = "ibookstore"

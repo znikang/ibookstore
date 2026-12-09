@@ -31,7 +31,7 @@ struct ShelfView: View {
                 }
                 Divider()
                 shelf
-                    .alert("I書架 有新版本", isPresented: updatePromptBinding, presenting: updater.available) { release in
+                    .alert("I我家書架 有新版本", isPresented: updatePromptBinding, presenting: updater.available) { release in
                         Button("前往更新") { openURL(release.storeURL) }
                         Button("稍後提醒") { updater.remindLater() }
                         Button("略過這個版本", role: .cancel) { updater.skipCurrentRelease() }
@@ -148,7 +148,7 @@ struct ShelfView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             VStack(spacing: 1) {
-                Text("I書架").font(.headline)
+                Text("I我家書架").font(.headline)
                 if store.isSyncing {
                     Text("同步中…").font(.caption2).foregroundStyle(.secondary)
                 } else if let last = store.lastSync {
@@ -187,7 +187,7 @@ struct ShelfView: View {
     /// 相機 App 掃到 ibookstore://setup?catalog=... 會打開 App 並走到這裡。
     private func handleOpenURL(_ url: URL) {
         guard let catalog = SetupLink.catalogURL(from: url) else {
-            store.errorMessage = "這個 QR Code 不是 I書架 的書單設定。"
+            store.errorMessage = "這個 QR Code 不是 I我家書架 的書單設定。"
             return
         }
         if catalog == store.catalogURLString {

@@ -45,7 +45,7 @@ struct SecretUnlockView: View {
                     } footer: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("在書上長按選「移到秘密書櫃」就能把書藏起來，沒輸入密碼時完全看不到。")
-                            Text("之後要看秘密書：點右上角齒輪輸入密碼，或在「I書架」標題上長按 1 秒。")
+                            Text("之後要看秘密書：點右上角齒輪輸入密碼，或在「I我家書架」標題上長按 1 秒。")
                             if let message { Text(message).foregroundStyle(.red) }
                         }
                     }

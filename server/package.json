@@ -1,7 +1,7 @@
 {
   "name": "ibookstore-catalog-server",
   "version": "1.0.0",
-  "description": "I書架 書單管理後台：編輯 books.json、上傳書檔與封面",
+  "description": "I我家書架 書單管理後台：編輯 books.json、上傳書檔與封面",
   "main": "server.js",
   "private": true,
   "scripts": {

@@ -1,4 +1,4 @@
-# I書架 書單伺服器
+# I我家書架 書單伺服器
 #
 # 1. 把 .env.example 複製成 .env，填好 DOMAIN 等設定
 # 2. docker compose up -d
