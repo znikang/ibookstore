@@ -21,6 +21,16 @@
 不想手寫 JSON 的話，`server/` 是一個可以自己架的書單管理後台：家人登入後就能在網頁上新增書、拖曳上傳 PDF 和封面、發新版。
 架設方式見 [server/README.md](server/README.md)。
 
+## 用 QR Code 設定書單
+
+書單網址可以用 QR Code 設定，不用手動輸入：
+
+- QR Code 內容是 `ibookstore://setup?catalog=<書單網址，URL 編碼>`
+- 用 iPhone / iPad 的**相機 App** 掃描，會直接打開 I書架，確認後就換成這份書單
+- 也可以在 App 的「設定 → 掃描 QR Code」掃（也接受直接是 `https://…/books.json` 的 QR Code）
+- 設了家長密碼的話，要先輸入密碼才能換書單，小孩不能自己換
+- 書單後台（`server/`）的「設定卡 QR」可以產生這個 QR Code，還能加上 Wi-Fi 的 QR Code，一起印成一張設定卡
+
 ## 書單格式
 
 ```json

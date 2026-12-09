@@ -8,6 +8,8 @@ struct SettingsView: View {
     @State private var urlText = ""
     @State private var showPasswordSheet = false
     @State private var confirmClear = false
+    @State private var showScanner = false
+    @State private var scanMessage: String?
 
     private var urlChanged: Bool {
         urlText.trimmingCharacters(in: .whitespacesAndNewlines) != store.catalogURLString
@@ -27,13 +29,23 @@ struct SettingsView: View {
                         Task { await store.sync() }
                     }
                     .disabled(store.isSyncing || urlText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button {
+                        showScanner = true
+                    } label: {
+                        Label("掃描 QR Code 設定", systemImage: "qrcode.viewfinder")
+                    }
+                    if let scanMessage {
+                        Text(scanMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     if urlText != LibraryStore.defaultCatalogURL {
                         Button("還原為範例書單") { urlText = LibraryStore.defaultCatalogURL }
                     }
                 } header: {
                     Text("遠端書單網址")
                 } footer: {
-                    Text("書單是一個 JSON 檔，可放在 GitHub、網站或任何 https 位置。格式請見專案的 README。")
+                    Text("書單是一個 JSON 檔，可放在 GitHub、網站或任何 https 位置。用書單後台的話，後台的「設定卡」有 QR Code，用 iPhone 相機一掃就設定好。")
                 }
 
                 Section("狀態") {
@@ -90,11 +102,29 @@ struct SettingsView: View {
             } message: {
                 Text("書還會留在書架上，需要時可以再下載。")
             }
+            .sheet(isPresented: $showScanner) {
+                QRScannerSheet(onScan: handleScan)
+            }
             .sheet(isPresented: $showPasswordSheet) {
                 SecretUnlockView(mode: vault.hasPassword ? .change : .setup)
                     .environment(vault)
             }
             .onAppear { urlText = store.catalogURLString }
         }
+    }
+
+    private func handleScan(_ code: String) {
+        if SetupLink.isWiFiCode(code) {
+            scanMessage = "這是 Wi-Fi 的 QR Code。要連 Wi-Fi，請用 iPhone 內建的相機 App 掃描。"
+            return
+        }
+        guard let catalog = SetupLink.catalogURL(from: code) else {
+            scanMessage = "這個 QR Code 不是書單網址。"
+            return
+        }
+        urlText = catalog
+        store.setCatalogURL(catalog)
+        Task { await store.sync() }
+        scanMessage = "已換成新的書單，同步中…"
     }
 }

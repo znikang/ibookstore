@@ -121,7 +121,9 @@ HOW TO TEST
 2. Books that are not downloaded appear dimmed with a cloud icon. Tap one to download it, then tap again to open it in Quick Look.
 3. Tap a category chip at the top to jump to that shelf.
 4. Update badge: when a book's "version" in the catalog is higher than the downloaded version, an orange badge appears on the cover; tapping it downloads the new version.
-5. Settings (gear icon, top right): the user can change the catalog URL.
+5. Settings (gear icon, top right): the user can change the catalog URL, or tap "掃描 QR Code" (Scan QR code) to set it from a QR code. The camera is used only for this scanner.
+6. QR setup link: the app registers the URL scheme ibookstore://setup?catalog=<URL>. Opening such a link (e.g. by scanning a QR code with the Camera app) asks the user to confirm before switching the catalog. Test link:
+   ibookstore://setup?catalog=https%3A%2F%2Fraw.githubusercontent.com%2Fznikang%2Fibookstore%2Fmain%2Fsample%2Fbooks.json
 
 PARENTAL "SECRET SHELF" (please read; this feature is fully documented in-app)
 The app is often used on a parent's device that is lent to children. Parents can hide books that are not suitable for children:
@@ -130,7 +132,7 @@ b. Long-press any book > "移到秘密書櫃" (Move to secret shelf). The book i
 c. The sample catalog also has one book marked "secret": true ("家長的書（秘密書櫃範例）"), which is hidden until unlocked.
 d. To unlock and see hidden books: tap the gear icon and enter the password. As a shortcut, the parent can also long-press the "I書架" title for 1 second. Both methods are explained in the Settings screen, in the password setup screen, and on our support page.
 e. While unlocked, an orange "家長模式" banner is shown at the top; tap it to lock again. The app also locks automatically when it goes to the background or after 5 minutes of inactivity.
-After a password is set, the Settings screen also requires the password, so children cannot change the catalog URL or delete books.
+After a password is set, the Settings screen also requires the password, and opening a QR setup link asks for the password before the catalog can be changed, so children cannot change the catalog URL or delete books.
 
 The app collects no data, has no accounts, ads, analytics, or third-party SDKs. All content comes from the catalog URL entered by the user.
 ```
@@ -165,6 +167,9 @@ The app collects no data, has no accounts, ads, analytics, or third-party SDKs. 
 - [ ] 連續輸錯 5 次：要等 30 秒
 - [ ] iPad 直式和橫式、深色模式、動態字體放大
 - [ ] 刪除 App 重新安裝：密碼和秘密清單都被清掉
+- [ ] 用相機 App 掃後台「設定卡」的 QR Code：打開 I書架、跳出確認、換成新書單
+- [ ] 設了家長密碼後再掃：要先輸入密碼
+- [ ] 設定頁「掃描 QR Code」：第一次會問相機權限；掃 Wi-Fi QR Code 會提示改用相機 App
 
 ## 8. 常見退件原因與對策
 

@@ -20,6 +20,7 @@
 
 const express = require('express');
 const multer = require('multer');
+const QRCode = require('qrcode');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -461,6 +462,15 @@ function createApp() {
 
   app.get('/api/me', (req, res) => res.json({ user: req.user, maxBookMB: MAX_BOOK_MB }));
   app.get('/api/catalog', (req, res) => res.json(snapshot()));
+
+  // 產生 QR Code（SVG）：I書架 設定連結、Wi-Fi 連線資訊
+  app.post('/api/qr', async (req, res) => {
+    const text = req.body?.text;
+    if (typeof text !== 'string' || !text || text.length > 1000) throw new HttpError(400, 'QR Code 內容錯誤');
+    if (!/^(ibookstore:\/\/setup\?|WIFI:)/.test(text)) throw new HttpError(400, '只能產生書單設定或 Wi-Fi 的 QR Code');
+    const svg = await QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#2b2520', light: '#ffffff' } });
+    res.json({ svg });
+  });
 
   app.put('/api/catalog', async (req, res) => {
     await mutate(req.user, '修改書單名稱', (c) => {

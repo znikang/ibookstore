@@ -736,3 +736,116 @@ window.addEventListener('focus', () => refresh());
 setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 30000);
 
 start();
+
+// ---------------------------------------------------------------- 設定卡（QR Code）
+
+function setupLink() {
+  return `ibookstore://setup?catalog=${encodeURIComponent(`${location.origin}/books.json`)}`;
+}
+
+/** Wi-Fi QR Code 格式：特殊字元 \ ; , : " 前面要加反斜線 */
+function wifiPayload({ ssid, password, security, hidden }) {
+  const e = (s) => String(s).replace(/([\;,:"])/g, '\\$1');
+  let text = `WIFI:T:${security};S:${e(ssid)};`;
+  if (security !== 'nopass') text += `P:${e(password)};`;
+  if (hidden) text += 'H:true;';
+  return `${text};`;
+}
+
+async function qrSVG(text) {
+  return (await api('POST', '/api/qr', { text })).svg;
+}
+
+async function showSetupCard() {
+  const appSVG = await qrSVG(setupLink());
+  const insecure = location.protocol !== 'https:';
+  let wifi = null; // { ssid, svg }
+
+  const body = openModal('設定卡', `
+    ${insecure ? `<p class="warn-box">⚠️ 目前是用 <code>${esc(location.origin)}</code> 開啟後台。iOS 只能從 https 下載書，請改用 https 網址開啟後台再產生 QR Code。</p>` : ''}
+    <div class="qr-grid">
+      <div class="qr-block">
+        <h3>設定 I書架</h3>
+        <div class="qr">${appSVG}</div>
+        <p>用 iPhone / iPad 的<strong>相機 App</strong> 掃描，會打開 I書架 並設定好書單。也可以在 App 的「設定 → 掃描 QR Code」掃。</p>
+        <code class="small-url">${esc(location.origin)}/books.json</code>
+      </div>
+      <div class="qr-block" id="wifi-block">
+        <h3>連上 Wi-Fi（選填）</h3>
+        <div class="qr" id="wifi-qr"><div class="qr-empty">填好下面的資料<br>就會產生 Wi-Fi QR Code</div></div>
+        <label>網路名稱（SSID）<input id="w-ssid" autocomplete="off"></label>
+        <label>密碼<input id="w-pass" type="password" autocomplete="new-password"></label>
+        <div class="row">
+          <label class="grow">加密方式<select id="w-sec">
+            <option value="WPA">WPA / WPA2 / WPA3</option>
+            <option value="WEP">WEP</option>
+            <option value="nopass">沒有密碼</option>
+          </select></label>
+          <label class="check"><input type="checkbox" id="w-hidden"> 隱藏網路</label>
+        </div>
+        <p class="hint">Wi-Fi 密碼只用來產生 QR Code，不會儲存。iPhone、Android 的相機都能掃。</p>
+      </div>
+    </div>`, [
+    { label: '列印設定卡', className: 'primary', onClick: () => { printSetupCard(appSVG, wifi); return false; } },
+    { label: '關閉' },
+  ]);
+
+  let timer;
+  const update = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const ssid = $('#w-ssid', body).value.trim();
+      const security = $('#w-sec', body).value;
+      const password = $('#w-pass', body).value;
+      $('#w-pass', body).disabled = security === 'nopass';
+      if (!ssid || (security !== 'nopass' && !password)) {
+        wifi = null;
+        $('#wifi-qr', body).innerHTML = '<div class="qr-empty">填好下面的資料<br>就會產生 Wi-Fi QR Code</div>';
+        return;
+      }
+      try {
+        const svg = await qrSVG(wifiPayload({ ssid, password, security, hidden: $('#w-hidden', body).checked }));
+        wifi = { ssid, svg };
+        $('#wifi-qr', body).innerHTML = svg;
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }, 250);
+  };
+  for (const id of ['#w-ssid', '#w-pass', '#w-sec', '#w-hidden']) $(id, body).addEventListener('input', update);
+}
+
+/** 在新視窗排版一張設定卡並列印 */
+function printSetupCard(appSVG, wifi) {
+  const win = window.open('', '_blank');
+  if (!win) { toast('瀏覽器擋住了列印視窗，請允許彈出視窗', 'error'); return; }
+  const step = (n, title, svg, lines) => `
+    <section><div class="n">${n}</div><h2>${title}</h2><div class="qr">${svg}</div>${lines.map((l) => `<p>${l}</p>`).join('')}</section>`;
+  const steps = [];
+  if (wifi) steps.push(step(steps.length + 1, '連上 Wi-Fi', wifi.svg, [`網路：<strong>${esc(wifi.ssid)}</strong>`, '用相機掃描，點「加入」']));
+  steps.push(step(steps.length + 1, '設定 I書架', appSVG, ['先從 App Store 安裝 I書架', '用相機掃描，點「在 I書架 中打開」']));
+  win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>I書架 設定卡</title>
+<style>
+  @page { margin: 14mm; }
+  body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #2b2520; margin: 0; }
+  .card { max-width: 720px; margin: 0 auto; border: 2px solid #96643c; border-radius: 18px; padding: 24px 28px; }
+  header { display: flex; align-items: center; gap: 14px; border-bottom: 6px solid #96643c; padding-bottom: 14px; margin-bottom: 20px; }
+  header img { width: 56px; height: 56px; border-radius: 12px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p { margin: 2px 0 0; color: #7a6f63; }
+  .steps { display: flex; gap: 24px; justify-content: center; }
+  section { flex: 1; max-width: 320px; text-align: center; position: relative; }
+  .n { width: 30px; height: 30px; border-radius: 50%; background: #a3612f; color: #fff; font-weight: 700; display: grid; place-items: center; margin: 0 auto 6px; }
+  h2 { margin: 0 0 10px; font-size: 20px; }
+  .qr svg { width: 100%; max-width: 240px; height: auto; }
+  section p { margin: 4px 0; font-size: 15px; }
+  footer { margin-top: 18px; text-align: center; color: #7a6f63; font-size: 13px; }
+</style></head><body><div class="card">
+  <header><img src="${location.origin}/admin/icon.png" alt=""><div><h1>${esc(snap.catalog.name)}</h1><p>掃一下就能看我們家的書</p></div></header>
+  <div class="steps">${steps.join('')}</div>
+  <footer>打開 iPhone / iPad 的相機 App，對準 QR Code，點畫面上出現的提示。</footer>
+</div><script>window.onload = () => { window.print(); };<\/script></body></html>`);
+  win.document.close();
+}
+
+$('#setup-card').addEventListener('click', () => showSetupCard().catch((err) => toast(err.message, 'error')));

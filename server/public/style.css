@@ -265,3 +265,17 @@ main { padding: 8px 20px 80px; max-width: 1400px; margin: 0 auto; }
 #modal .list-row input.cat-id { flex: none; width: 130px; }
 #modal .list-row small { white-space: nowrap; }
 .drop-text a { color: var(--accent); }
+
+/* ---------- 設定卡 ---------- */
+.qr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.qr-block { display: grid; gap: 8px; align-content: start; }
+.qr-block h3 { margin: 0; font-size: 15px; }
+.qr-block p { font-size: 13px; color: var(--muted); }
+.qr { background: #fff; border-radius: 12px; padding: 10px; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--line); }
+.qr svg { width: 100%; height: 100%; display: block; }
+.qr-empty { color: #9a8f83; font-size: 13px; text-align: center; line-height: 1.6; }
+.small-url { font-size: 12px; background: var(--chip); padding: 4px 8px; border-radius: 6px; word-break: break-all; }
+.warn-box { background: #fff3cd; color: #6b4e00; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.check { display: flex; flex-direction: row; align-items: center; gap: 6px; padding-bottom: 10px; color: var(--fg); }
+#modal:has(.qr-grid) { width: min(720px, calc(100% - 32px)); }
+@media (max-width: 640px) { .qr-grid { grid-template-columns: 1fr; } }

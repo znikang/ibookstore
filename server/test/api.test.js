@@ -185,6 +185,12 @@ async function main() {
     const disk = JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'books.json'), 'utf8'));
     assert.strictEqual(disk.books.length, 11);
 
+    // QR Code
+    const qr = ok(await call('POST', '/api/qr', { text: `ibookstore://setup?catalog=${encodeURIComponent(base + '/books.json')}` }));
+    assert.match(qr.svg, /^<svg/);
+    ok(await call('POST', '/api/qr', { text: 'WIFI:T:WPA;S:home;P:pass\\;word;;' }));
+    ok(await call('POST', '/api/qr', { text: 'https://evil.example.com' }), 400);
+
     // 登出
     ok(await call('POST', '/api/logout'));
     cookie = '';

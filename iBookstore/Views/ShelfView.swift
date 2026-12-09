@@ -14,6 +14,9 @@ struct ShelfView: View {
     @State private var pendingSecretBookID: String?
     @State private var previewBook: RemoteBook?
     @State private var openSettingsAfterUnlock = false
+    @State private var incomingCatalog: String?
+    @State private var showCatalogConfirm = false
+    @State private var confirmCatalogAfterUnlock = false
 
     private var columns: Int { sizeClass == .regular ? 5 : 3 }
 
@@ -27,6 +30,16 @@ struct ShelfView: View {
                 Divider()
                 shelf
             }
+            // 掃 QR Code 打開 App 時，先確認再換書單
+            .alert("更換書單？", isPresented: $showCatalogConfirm, presenting: incomingCatalog) { catalog in
+                Button("更換") {
+                    store.setCatalogURL(catalog)
+                    Task { await store.sync() }
+                }
+                Button("取消", role: .cancel) {}
+            } message: { catalog in
+                Text("要把書單換成：\n\(catalog)\n\n已下載的書會保留。")
+            }
             .background(Color("ShelfBackground"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
@@ -39,6 +52,10 @@ struct ShelfView: View {
             .sheet(isPresented: $showUnlock, onDismiss: {
                 if openSettingsAfterUnlock && vault.isUnlocked { showSettings = true }
                 openSettingsAfterUnlock = false
+                if confirmCatalogAfterUnlock {
+                    confirmCatalogAfterUnlock = false
+                    if vault.isUnlocked { showCatalogConfirm = true } else { incomingCatalog = nil }
+                }
             }) {
                 SecretUnlockView(mode: vault.hasPassword ? .unlock : .setup)
                     .environment(vault)
@@ -60,6 +77,7 @@ struct ShelfView: View {
                 if let book = previewBook, store.isSecret(book) { previewURL = nil }
                 if vault.hasPassword { showSettings = false }
             }
+            .onOpenURL(perform: handleOpenURL)
             .onChange(of: previewURL) { _, url in
                 if url == nil { previewBook = nil }
                 vault.pausesAutoLock = url != nil
@@ -150,6 +168,28 @@ struct ShelfView: View {
     private func open(_ book: RemoteBook, _ url: URL) {
         previewBook = book
         previewURL = url
+    }
+
+    /// 相機 App 掃到 ibookstore://setup?catalog=... 會打開 App 並走到這裡。
+    private func handleOpenURL(_ url: URL) {
+        guard let catalog = SetupLink.catalogURL(from: url) else {
+            store.errorMessage = "這個 QR Code 不是 I書架 的書單設定。"
+            return
+        }
+        if catalog == store.catalogURLString {
+            Task { await store.sync() }
+            return
+        }
+        showSettings = false
+        previewURL = nil
+        incomingCatalog = catalog
+        if vault.hasPassword && !vault.isUnlocked {
+            // 有家長密碼時要先解鎖，小孩不能自己換書單
+            confirmCatalogAfterUnlock = true
+            showUnlock = true
+        } else {
+            showCatalogConfirm = true
+        }
     }
 
     private func makeSecret(_ book: RemoteBook) {
