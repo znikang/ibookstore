@@ -21,6 +21,12 @@
 不想手寫 JSON 的話，`server/` 是一個可以自己架的書單管理後台：家人登入後就能在網頁上新增書、拖曳上傳 PDF 和封面、發新版。
 架設方式見 [server/README.md](server/README.md)。
 
+## App 新版本提示
+
+上架後，App 打開或回到前景時會查 App Store 有沒有 I書架 的新版本（最多半天查一次）。有新版會跳出提示，可以選「前往更新」、「稍後提醒」（3 天後再問）或「略過這個版本」。
+設定頁的「關於」可以看目前版本、手動檢查更新。用的是 Apple 公開的 iTunes Lookup API，App 還沒上架時查不到資料，就不會顯示。
+發新版時記得把 Xcode 的 Version（`MARKETING_VERSION`）調大，例如 1.0 → 1.1。
+
 ## 用 QR Code 設定書單
 
 書單網址可以用 QR Code 設定，不用手動輸入：

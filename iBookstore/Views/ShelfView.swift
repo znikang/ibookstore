@@ -4,6 +4,8 @@ import QuickLook
 struct ShelfView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(SecretVault.self) private var vault
+    @Environment(AppUpdateChecker.self) private var updater
+    @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var scrollID: String?
@@ -29,6 +31,13 @@ struct ShelfView: View {
                 }
                 Divider()
                 shelf
+                    .alert("I書架 有新版本", isPresented: updatePromptBinding, presenting: updater.available) { release in
+                        Button("前往更新") { openURL(release.storeURL) }
+                        Button("稍後提醒") { updater.remindLater() }
+                        Button("略過這個版本", role: .cancel) { updater.skipCurrentRelease() }
+                    } message: { release in
+                        Text(updateMessage(release))
+                    }
             }
             // 掃 QR Code 打開 App 時，先確認再換書單
             .alert("更換書單？", isPresented: $showCatalogConfirm, presenting: incomingCatalog) { catalog in
@@ -43,9 +52,14 @@ struct ShelfView: View {
             .background(Color("ShelfBackground"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .task { await store.sync() }
+            .task {
+                async let books: Void = store.sync()
+                async let update: Void = updater.check()
+                _ = await (books, update)
+            }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+                    .environment(updater)
                     .environment(store)
                     .environment(vault)
             }
@@ -207,6 +221,19 @@ struct ShelfView: View {
         if vault.hasPassword { vault.setLocked(true, id: id) }
     }
 
+    private var updatePromptBinding: Binding<Bool> {
+        Binding(get: { updater.showPrompt && updater.available != nil },
+                set: { updater.showPrompt = $0 })
+    }
+
+    private func updateMessage(_ release: AppUpdateChecker.Release) -> String {
+        var text = "新版 \(release.version) 已推出（目前是 \(updater.currentVersion)）。"
+        if let notes = release.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+            text += "\n\n" + (notes.count > 300 ? String(notes.prefix(300)) + "…" : notes)
+        }
+        return text
+    }
+
     private var errorBinding: Binding<Bool> {
         Binding(get: { store.errorMessage != nil },
                 set: { if !$0 { store.errorMessage = nil } })
@@ -279,4 +306,5 @@ private struct ParentModeBanner: View {
     return ShelfView()
         .environment(LibraryStore(vault: vault))
         .environment(vault)
+        .environment(AppUpdateChecker())
 }

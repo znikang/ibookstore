@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(SecretVault.self) private var vault
+    @Environment(AppUpdateChecker.self) private var updater
+    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
 
     @State private var urlText = ""
@@ -77,6 +79,35 @@ struct SettingsView: View {
                     Text(vault.hasPassword
                          ? "在書上長按可移入或移出秘密書櫃。要看秘密書時，點右上角齒輪輸入密碼，或在「I書架」標題上長按 1 秒。App 切到背景或閒置 5 分鐘會自動上鎖。"
                          : "設定密碼後，可以把不適合小孩看的書藏起來，沒輸入密碼時完全看不到。設定頁也會一起上鎖。")
+                }
+
+                Section {
+                    LabeledContent("App 版本", value: updater.currentVersion)
+                    if let release = updater.available {
+                        Button {
+                            openURL(release.storeURL)
+                        } label: {
+                            Label("更新到 \(release.version)", systemImage: "arrow.down.app")
+                        }
+                    } else {
+                        Button {
+                            Task { await updater.check(userInitiated: true) }
+                        } label: {
+                            HStack {
+                                Text("檢查更新")
+                                Spacer()
+                                if updater.isChecking { ProgressView() }
+                            }
+                        }
+                        .disabled(updater.isChecking)
+                    }
+                    if let result = updater.lastResult, updater.available == nil {
+                        Text(result)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("關於")
                 }
 
                 Section {
