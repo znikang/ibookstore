@@ -33,9 +33,44 @@ https://你的網域/books.json
 
 [Caddy](https://caddyserver.com/) 會自動申請並更新 HTTPS 憑證。iOS 只能從 `https://` 下載，所以一定要用 HTTPS。
 
+### 主機上已經有 nginx / 寶塔面板
+
+原本的 `docker-compose.yml` 附帶 Caddy，會佔用 80、443 埠，跟現有的 nginx 衝突。改用不含 Caddy 的版本：
+
+```bash
+cp .env.example .env      # 填 APP_PORT（例如 3080，選一個沒被佔用的）和第一個帳號
+docker compose -f docker-compose.nginx.yml up -d
+```
+
+書單伺服器只開在 `127.0.0.1:APP_PORT`，外面連不到。再在 nginx 新增一個站點（建議用獨立子網域，例如 `books.你的網域.com`），設好 SSL，反向代理過去：
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name books.example.com;
+    # ssl_certificate ...（寶塔申請 Let's Encrypt 後會自動填）
+
+    client_max_body_size 1024m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3080;     # 跟 APP_PORT 一樣
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_request_buffering off;
+    }
+}
+```
+
+這個站點不要套用 PHP / ThinkPHP 的偽靜態規則，所有請求都要交給書單伺服器。
+（如果打開 `/admin/` 看到 ThinkPHP 的「app not exists:admin」錯誤，就是請求被送到 PHP 網站了。）
+
+不用 Docker 的話，直接 `TRUST_PROXY=1 PORT=3080 node server.js`，nginx 設定一樣。
+
 ### 家人的帳號
 
 ```bash
+# 用 docker-compose.nginx.yml 的話，每行 docker compose 後面加 -f docker-compose.nginx.yml
 docker compose exec app node server.js user add 爸爸      # 新增（會要你輸入密碼）
 docker compose exec app node server.js user passwd 爸爸   # 改密碼
 docker compose exec app node server.js user remove 爸爸   # 刪除

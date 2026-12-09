@@ -1,0 +1,18 @@
+# 主機上已經有 nginx / 寶塔面板時用這個（不含 Caddy，不佔用 80、443 埠）
+#
+#   docker compose -f docker-compose.nginx.yml up -d
+#
+# 書單伺服器只開在本機的 APP_PORT（預設 3080），外面連不到；
+# 再由 nginx 把 https://books.你的網域/ 反向代理到 http://127.0.0.1:3080
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:${APP_PORT:-3080}:8080"
