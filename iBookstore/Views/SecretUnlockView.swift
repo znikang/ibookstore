@@ -3,7 +3,7 @@ import SwiftUI
 /// 家長密碼畫面：解鎖、第一次設定、變更密碼共用。
 /// 標題刻意寫得很中性，小孩誤觸叫出來也看不出用途。
 struct SecretUnlockView: View {
-    enum Mode { case unlock, setup, change }
+    enum Mode { case unlock, setup, change, remove }
 
     @Environment(SecretVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
@@ -49,6 +49,19 @@ struct SecretUnlockView: View {
                             if let message { Text(message).foregroundStyle(.red) }
                         }
                     }
+                case .remove:
+                    Section {
+                        SecureField("目前密碼", text: $current)
+                            .focused($focused, equals: .current)
+                            .submitLabel(.done)
+                            .onSubmit(submit)
+                    } footer: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("移除後，你放進秘密書櫃的書會全部變回一般的書，所有人都看得到。")
+                            Text("書單裡設定為秘密書的書會繼續隱藏，要重新設定密碼才看得到。")
+                            if let message { Text(message).foregroundStyle(.red) }
+                        }
+                    }
                 case .change:
                     Section("目前密碼") {
                         SecureField("目前密碼", text: $current)
@@ -73,7 +86,7 @@ struct SecretUnlockView: View {
                     Button("取消") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(mode == .unlock ? "確定" : "儲存", action: submit)
+                    Button(confirmTitle, role: mode == .remove ? .destructive : nil, action: submit)
                         .disabled(!canSubmit)
                 }
             }
@@ -92,12 +105,21 @@ struct SecretUnlockView: View {
         case .unlock: return "輸入密碼"
         case .setup: return "家長密碼"
         case .change: return "變更密碼"
+        case .remove: return "移除家長密碼"
+        }
+    }
+
+    private var confirmTitle: String {
+        switch mode {
+        case .unlock: return "確定"
+        case .remove: return "移除"
+        case .setup, .change: return "儲存"
         }
     }
 
     private var canSubmit: Bool {
         switch mode {
-        case .unlock: return !current.isEmpty
+        case .unlock, .remove: return !current.isEmpty
         case .setup: return !newPassword.isEmpty && !confirm.isEmpty
         case .change: return !current.isEmpty && !newPassword.isEmpty && !confirm.isEmpty
         }
@@ -107,14 +129,9 @@ struct SecretUnlockView: View {
         guard canSubmit else { return }
         switch mode {
         case .unlock:
-            switch vault.unlock(with: current) {
-            case .success:
-                dismiss()
-            case .wrongPassword(let remaining):
-                fail("密碼錯誤，還可以再試 \(remaining) 次。")
-            case .lockedOut(let seconds):
-                fail("錯誤次數太多，請 \(seconds) 秒後再試。")
-            }
+            handle(vault.unlock(with: current))
+        case .remove:
+            handle(vault.removePassword(current: current))
         case .setup, .change:
             guard newPassword.count >= SecretVault.minimumPasswordLength else {
                 return fail("密碼至少要 \(SecretVault.minimumPasswordLength) 碼。")
@@ -122,11 +139,18 @@ struct SecretUnlockView: View {
             guard newPassword == confirm else {
                 return fail("兩次輸入的密碼不一樣。")
             }
-            if vault.setPassword(newPassword, current: mode == .change ? current : nil) {
-                dismiss()
-            } else {
-                fail("目前密碼不正確。")
-            }
+            handle(vault.setPassword(newPassword, current: mode == .change ? current : nil))
+        }
+    }
+
+    private func handle(_ result: SecretVault.UnlockResult) {
+        switch result {
+        case .success:
+            dismiss()
+        case .wrongPassword(let remaining):
+            fail("密碼錯誤，還可以再試 \(remaining) 次。")
+        case .lockedOut(let seconds):
+            fail("錯誤次數太多，請 \(seconds) 秒後再試。")
         }
     }
 

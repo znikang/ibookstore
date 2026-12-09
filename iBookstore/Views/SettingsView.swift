@@ -9,6 +9,7 @@ struct SettingsView: View {
 
     @State private var urlText = ""
     @State private var showPasswordSheet = false
+    @State private var showRemovePassword = false
     @State private var confirmClear = false
     @State private var showScanner = false
     @State private var scanMessage: String?
@@ -66,6 +67,11 @@ struct SettingsView: View {
                 Section {
                     Button(vault.hasPassword ? "變更家長密碼" : "設定家長密碼") {
                         showPasswordSheet = true
+                    }
+                    if vault.hasPassword {
+                        Button("移除家長密碼", role: .destructive) {
+                            showRemovePassword = true
+                        }
                     }
                     if vault.isUnlocked {
                         Button("立即上鎖") {
@@ -135,6 +141,10 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showScanner) {
                 QRScannerSheet(onScan: handleScan)
+            }
+            .sheet(isPresented: $showRemovePassword) {
+                SecretUnlockView(mode: .remove)
+                    .environment(vault)
             }
             .sheet(isPresented: $showPasswordSheet) {
                 SecretUnlockView(mode: vault.hasPassword ? .change : .setup)

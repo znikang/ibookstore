@@ -68,6 +68,16 @@ final class SecretVault {
     // MARK: - 解鎖 / 上鎖
 
     func unlock(with password: String) -> UnlockResult {
+        let result = verify(password)
+        if result == .success {
+            isUnlocked = true
+            touch()
+        }
+        return result
+    }
+
+    /// 檢查密碼。解鎖、改密碼、移除密碼共用同一個錯誤次數限制，避免被拿來亂猜。
+    private func verify(_ password: String) -> UnlockResult {
         if let until = lockoutUntil, until > .now {
             return .lockedOut(seconds: Int(until.timeIntervalSinceNow.rounded(.up)))
         }
@@ -82,8 +92,6 @@ final class SecretVault {
         }
         failedAttempts = 0
         lockoutUntil = nil
-        isUnlocked = true
-        touch()
         return .success
     }
 
@@ -107,9 +115,10 @@ final class SecretVault {
     // MARK: - 密碼
 
     /// 第一次設定時 `current` 傳 nil；變更密碼時必須提供舊密碼。
-    func setPassword(_ newPassword: String, current: String?) -> Bool {
+    func setPassword(_ newPassword: String, current: String?) -> UnlockResult {
         if hasPassword {
-            guard let current, Self.derive(current, salt: salt) == hash else { return false }
+            let result = verify(current ?? "")
+            guard result == .success else { return result }
         }
         salt = Self.randomSalt()
         hash = Self.derive(newPassword, salt: salt)
@@ -117,7 +126,21 @@ final class SecretVault {
         isUnlocked = true
         touch()
         persist()
-        return true
+        return .success
+    }
+
+    /// 移除家長密碼：手動藏起來的書全部變回一般書。
+    /// 書單標記 secret 的書仍會隱藏，直到重新設定密碼。
+    func removePassword(current: String) -> UnlockResult {
+        let result = verify(current)
+        guard result == .success else { return result }
+        salt = Data()
+        hash = Data()
+        lockedIDs = []
+        hasPassword = false
+        lock()
+        Keychain.delete(Self.account)
+        return .success
     }
 
     // MARK: - 鎖定書籍
