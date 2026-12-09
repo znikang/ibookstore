@@ -8,15 +8,15 @@ struct ShelfView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    @State private var scrollID: String?
-    @State private var previewURL: URL?
+    @State private var scrollID: String? = nil
+    @State private var previewURL: URL? = nil
     @State private var showSettings = false
     @State private var showUnlock = false
     @State private var showPasswordSetup = false
-    @State private var pendingSecretBookID: String?
-    @State private var previewBook: RemoteBook?
+    @State private var pendingSecretBookID: String? = nil
+    @State private var previewBook: RemoteBook? = nil
     @State private var openSettingsAfterUnlock = false
-    @State private var incomingCatalog: String?
+    @State private var incomingCatalog: String? = nil
     @State private var showCatalogConfirm = false
     @State private var confirmCatalogAfterUnlock = false
 

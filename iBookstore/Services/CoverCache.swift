@@ -58,7 +58,7 @@ actor CoverCache {
 /// 顯示快取過的封面；還沒載入或載入失敗時是透明的（底下會露出自動產生的封面）。
 struct CachedCoverImage: View {
     let url: URL
-    @State private var image: UIImage?
+    @State private var image: UIImage? = nil
 
     var body: some View {
         ZStack {

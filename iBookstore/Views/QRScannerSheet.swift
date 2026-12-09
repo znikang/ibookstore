@@ -7,7 +7,7 @@ struct QRScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
     let onScan: (String) -> Void
 
-    @State private var cameraAllowed: Bool?
+    @State private var cameraAllowed: Bool? = nil
 
     var body: some View {
         NavigationStack {

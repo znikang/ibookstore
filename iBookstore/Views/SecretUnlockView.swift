@@ -13,7 +13,7 @@ struct SecretUnlockView: View {
     @State private var current = ""
     @State private var newPassword = ""
     @State private var confirm = ""
-    @State private var message: String?
+    @State private var message: String? = nil
     @State private var shake = 0
     @FocusState private var focused: Field?
 

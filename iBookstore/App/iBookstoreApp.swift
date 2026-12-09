@@ -2,15 +2,17 @@ import SwiftUI
 
 @main
 struct iBookstoreApp: App {
-    @State private var vault: SecretVault
-    @State private var store: LibraryStore
+    // App 只會建立一次，直接用常數持有即可。
+    // （不用 `_store = State(initialValue:)`：Xcode 27 的 @State 改成 macro 後，這種寫法不保證能編譯。）
+    private let vault: SecretVault
+    private let store: LibraryStore
     @State private var updater = AppUpdateChecker()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let vault = SecretVault()
-        _vault = State(initialValue: vault)
-        _store = State(initialValue: LibraryStore(vault: vault))
+        self.vault = vault
+        self.store = LibraryStore(vault: vault)
     }
 
     var body: some Scene {

@@ -12,7 +12,7 @@ struct SettingsView: View {
     @State private var showRemovePassword = false
     @State private var confirmClear = false
     @State private var showScanner = false
-    @State private var scanMessage: String?
+    @State private var scanMessage: String? = nil
 
     private var urlChanged: Bool {
         urlText.trimmingCharacters(in: .whitespacesAndNewlines) != store.catalogURLString

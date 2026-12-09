@@ -3,7 +3,8 @@
 ## 0. 送審前檢查清單
 
 - [ ] 已加入 Apple Developer Program（個人帳號每年 US$99）
-- [ ] 用 **Xcode 26 以上** Build（2026/4/28 起上傳必須使用 iOS 26 SDK）
+- [ ] 用 **Xcode 27 正式版** Build（不能用 beta 版送審；2027 年 4 月起上傳必須使用 iOS 27 SDK）
+- [ ] Xcode 27 注意事項（專案已處理）：@State 改成 macro（App 進入點已改用常數、Optional 的 @State 都明確給 `= nil`）；Launch Screen 必填（已由 `UILaunchScreen_Generation` 自動產生）
 - [ ] Xcode 能順利 Build，模擬器和實機都測過一輪（見下方「送審前自測」）
 - [ ] 在 Apple Developer 註冊 Bundle ID `com.znikang.ibookstore`（或改成你自己的，記得同步改 Xcode）
 - [ ] App Store Connect 建立 App，確認名稱沒被用掉
