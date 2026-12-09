@@ -1,0 +1,107 @@
+# 我的書架 (iBookstore)
+
+一個自己的 iOS / iPadOS 書架 App（SwiftUI，iOS 17+）。
+
+- **同步遠端書單**：書單是一個 JSON 檔，網址可以在設定頁自訂。
+- **分類書架**：每個分類是一區，上下捲動瀏覽；上方的分類標籤可快速跳到該區，捲動時會自動高亮目前分類。
+- **按需下載**：書預設不下載（封面變暗＋雲朵圖示），點一下才下載，有進度圈。
+- **新版本更新**：遠端書單的 `version` 比本機新時，封面右上角出現橘色更新圖示，點圖示才更新。
+- **秘密書櫃（家長鎖）**：把不適合小孩的書藏起來，沒輸入密碼完全看不到。
+
+## 開啟與執行
+
+1. 用 Xcode 16 以上開啟 `iBookstore.xcodeproj`。
+2. 在 target 的 *Signing & Capabilities* 選你的 Team（如有衝突，改一下 Bundle Identifier）。
+3. 選模擬器或實機執行。
+
+預設書單是本 repo 的 `sample/books.json`（推到 GitHub `main` 分支後即可使用）。
+
+## 書單格式
+
+```json
+{
+  "name": "我的書單",
+  "categories": [
+    { "id": "novel", "name": "小說" },
+    { "id": "tech",  "name": "技術" }
+  ],
+  "books": [
+    {
+      "id": "swift-basics",
+      "title": "Swift 入門",
+      "author": "KK",
+      "category": "tech",
+      "version": "1.2",
+      "url": "pdf/swift-basics.pdf",
+      "cover": "covers/swift-basics.jpg",
+      "format": "pdf",
+      "size": 630091,
+      "secret": false
+    }
+  ]
+}
+```
+
+| 欄位 | 必填 | 說明 |
+|---|---|---|
+| `id` | ✓ | 唯一識別碼。**不要改**，本機的下載狀態和秘密標記都靠它對應。 |
+| `title` | ✓ | 書名 |
+| `url` | ✓ | 書檔網址。可寫絕對網址，或相對於書單 JSON 的路徑。 |
+| `version` | ✓ | 版本號（字串或數字）。以數字比較，`1.10` > `1.9`。變大就會出現更新圖示。 |
+| `author` | | 作者 |
+| `category` | | 對應 `categories[].id`；沒填歸到「未分類」，沒定義的分類以 id 當名稱顯示。 |
+| `cover` | | 封面圖網址；沒有就自動產生彩色封面。 |
+| `format` | | 副檔名（`pdf`、`txt`、`epub`…），沒填就從網址推斷。 |
+| `size` | | 檔案大小（bytes），伺服器沒回傳長度時用來算進度。 |
+| `secret` | | `true` 時這本書一同步就直接是秘密書，家長不用手動藏。 |
+
+閱讀使用系統的 Quick Look，支援 PDF、TXT、圖片、Office 文件等。EPUB 需要另外接閱讀器（見「之後可以做」）。
+
+### 發新版
+把新檔案放上去，把該書的 `version` 改大（例如 `1.2` → `1.3`）。使用者下拉同步後就會看到更新圖示。
+本機的檔名包含版本號，所以 `url` 不改也沒關係。
+
+### 遠端移除
+書從書單拿掉後：沒下載的會從書架消失；已下載的會繼續留在書架上，直到使用者刪除下載。
+
+## 秘密書櫃（家長鎖）
+
+使用情境：家長的手機或平板會借給小孩用，有些書不適合小孩看。
+
+- **設定密碼**：設定頁 →「設定家長密碼」，或在書上長按 →「移到秘密書櫃」時會先要求設定。
+- **藏書**：在書上長按 →「移到秘密書櫃」。也可以在書單中寫 `"secret": true`。
+- **看秘密書**：在畫面頂端「我的書架」標題上**長按 1 秒**輸入密碼。畫面上沒有任何按鈕或提示會透露這個入口。
+- **家長模式**：解鎖後頂端出現橘色提示條，秘密書帶有鎖頭標記。點提示條就會立刻上鎖。
+- **自動上鎖**：App 切到背景、回主畫面、鎖螢幕，或閒置 5 分鐘，就會自動上鎖。上鎖時會關掉正在看的秘密書和設定頁。
+- **設定頁也上鎖**：設了密碼後，要先輸入密碼才能進設定頁，小孩改不了書單網址，也刪不了書。
+- **防亂猜**：連錯 5 次要等 30 秒。
+
+安全性說明：密碼只以加鹽雜湊存放在 Keychain（僅限本機），隱藏清單也放在 Keychain，不會出現在一般檔案裡。
+書檔使用 iOS 的 Complete 檔案保護，也不會進 iCloud 備份。這是防小孩的家長鎖，不是防駭客的加密保險箱：
+書單 JSON 本身是公開的，`secret: true` 的書在網路上仍然可以存取。
+
+## 專案結構
+
+```
+iBookstore/
+  App/iBookstoreApp.swift        進入點；切到背景時自動上鎖
+  Models/Catalog.swift           書單資料結構、版本比較
+  Services/LibraryStore.swift    同步、下載 / 更新、本機狀態保存、分類分組
+  Services/Downloader.swift      有進度回報的下載器
+  Services/SecretVault.swift     家長密碼、秘密清單、自動上鎖、防亂猜
+  Services/Keychain.swift        Keychain 包裝
+  Views/ShelfView.swift          主畫面：分類標籤 + 垂直捲動的書架
+  Views/ShelfRow.swift           書架的一層（書本 + 木板 + 書名）
+  Views/BookCell.swift           單本書：狀態、更新圖示、長按選單
+  Views/BookCover.swift          封面（圖片或自動產生）
+  Views/CategoryBar.swift        分類標籤列
+  Views/SecretUnlockView.swift   密碼輸入 / 設定 / 變更
+  Views/SettingsView.swift       設定頁
+sample/                          範例書單與範例 PDF
+```
+
+## 之後可以做
+- 用 Face ID 解鎖家長模式
+- 內建 EPUB 閱讀器（例如 Readium）並記住閱讀進度
+- 背景下載（`URLSessionConfiguration.background`）
+- 書單加上 HTTP Basic / Token 驗證

@@ -1,0 +1,242 @@
+import SwiftUI
+import QuickLook
+
+struct ShelfView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(SecretVault.self) private var vault
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    @State private var scrollID: String?
+    @State private var previewURL: URL?
+    @State private var showSettings = false
+    @State private var showUnlock = false
+    @State private var showPasswordSetup = false
+    @State private var pendingSecretBookID: String?
+    @State private var previewBook: RemoteBook?
+    @State private var openSettingsAfterUnlock = false
+
+    private var columns: Int { sizeClass == .regular ? 5 : 3 }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                if vault.isUnlocked { ParentModeBanner() }
+                CategoryBar(sections: store.sections, current: currentSectionID) { id in
+                    withAnimation(.snappy) { scrollID = Self.headerID(id) }
+                }
+                Divider()
+                shelf
+            }
+            .background(Color(.systemBackground))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .task { await store.sync() }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+                    .environment(store)
+                    .environment(vault)
+            }
+            .sheet(isPresented: $showUnlock, onDismiss: {
+                if openSettingsAfterUnlock && vault.isUnlocked { showSettings = true }
+                openSettingsAfterUnlock = false
+            }) {
+                SecretUnlockView(mode: vault.hasPassword ? .unlock : .setup)
+                    .environment(vault)
+            }
+            .sheet(isPresented: $showPasswordSetup, onDismiss: lockPendingBook) {
+                SecretUnlockView(mode: .setup)
+                    .environment(vault)
+            }
+            .quickLookPreview($previewURL)
+            .alert("發生錯誤", isPresented: errorBinding) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(store.errorMessage ?? "")
+            }
+            .onChange(of: scrollID) { _, _ in vault.touch() }
+            .onChange(of: vault.isUnlocked) { _, unlocked in
+                guard !unlocked else { return }
+                // 上鎖時：關掉正在看的秘密書，也關掉設定頁
+                if let book = previewBook, store.isSecret(book) { previewURL = nil }
+                if vault.hasPassword { showSettings = false }
+            }
+            .onChange(of: previewURL) { _, url in
+                if url == nil { previewBook = nil }
+                vault.pausesAutoLock = url != nil
+            }
+        }
+    }
+
+    // MARK: - 書架
+
+    private var shelf: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if store.sections.isEmpty {
+                    emptyState
+                }
+                ForEach(store.sections) { section in
+                    SectionHeader(title: section.name, count: section.books.count)
+                        .id(Self.headerID(section.id))
+                    ForEach(Array(rows(of: section.books).enumerated()), id: \.offset) { index, row in
+                        ShelfRow(books: row, columns: columns, onOpen: open, onMakeSecret: makeSecret)
+                            .id(Self.rowID(section.id, index))
+                    }
+                }
+                // 讓最後一個分類也能捲到頂端
+                Color.clear.frame(height: 240)
+            }
+            .scrollTargetLayout()
+        }
+        .scrollPosition(id: $scrollID, anchor: .top)
+        .refreshable { await store.sync() }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if store.isSyncing {
+            ProgressView("同步書單中…")
+                .frame(maxWidth: .infinity)
+                .padding(.top, 120)
+        } else {
+            ContentUnavailableView {
+                Label("書架是空的", systemImage: "books.vertical")
+            } description: {
+                Text("下拉重新同步，或到設定頁更換遠端書單網址。")
+            } actions: {
+                Button("開啟設定") { showSettings = true }
+            }
+            .padding(.top, 80)
+        }
+    }
+
+    // MARK: - 工具列
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            VStack(spacing: 1) {
+                Text("我的書架").font(.headline)
+                if store.isSyncing {
+                    Text("同步中…").font(.caption2).foregroundStyle(.secondary)
+                } else if let last = store.lastSync {
+                    Text("更新於 \(last.formatted(.relative(presentation: .named)))")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .contentShape(Rectangle())
+            // 隱藏入口：長按標題 1 秒叫出密碼框。畫面上沒有任何提示。
+            .onLongPressGesture(minimumDuration: 1) {
+                if !vault.isUnlocked { showUnlock = true }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                if vault.hasPassword && !vault.isUnlocked {
+                    openSettingsAfterUnlock = true
+                    showUnlock = true   // 設了家長密碼後，設定頁要先解鎖
+                } else {
+                    showSettings = true
+                }
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .accessibilityLabel("設定")
+        }
+    }
+
+    // MARK: - 動作
+
+    private func open(_ book: RemoteBook, _ url: URL) {
+        previewBook = book
+        previewURL = url
+    }
+
+    private func makeSecret(_ book: RemoteBook) {
+        if vault.hasPassword {
+            withAnimation { vault.setLocked(true, id: book.id) }
+        } else {
+            pendingSecretBookID = book.id
+            showPasswordSetup = true
+        }
+    }
+
+    private func lockPendingBook() {
+        guard let id = pendingSecretBookID else { return }
+        pendingSecretBookID = nil
+        if vault.hasPassword { vault.setLocked(true, id: id) }
+    }
+
+    private var errorBinding: Binding<Bool> {
+        Binding(get: { store.errorMessage != nil },
+                set: { if !$0 { store.errorMessage = nil } })
+    }
+
+    // MARK: - 捲動位置 ↔ 分類
+
+    private static func headerID(_ section: String) -> String { "h\u{1F}\(section)" }
+    private static func rowID(_ section: String, _ index: Int) -> String { "r\u{1F}\(section)\u{1F}\(index)" }
+
+    /// 目前捲到哪個分類，用來高亮上方的分類標籤。
+    private var currentSectionID: String? {
+        guard let scrollID else { return store.sections.first?.id }
+        let parts = scrollID.split(separator: "\u{1F}", omittingEmptySubsequences: false)
+        return parts.count >= 2 ? String(parts[1]) : store.sections.first?.id
+    }
+
+    private func rows(of books: [RemoteBook]) -> [[RemoteBook]] {
+        stride(from: 0, to: books.count, by: columns).map {
+            Array(books[$0..<min($0 + columns, books.count)])
+        }
+    }
+}
+
+// MARK: - 子元件
+
+private struct SectionHeader: View {
+    let title: String
+    let count: Int
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.title3.bold())
+            Text("\(count) 本").font(.footnote).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 10)
+    }
+}
+
+/// 家長模式提示條：提醒目前秘密書是看得到的，點一下立刻上鎖。
+private struct ParentModeBanner: View {
+    @Environment(SecretVault.self) private var vault
+
+    var body: some View {
+        Button {
+            withAnimation { vault.lock() }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "lock.open.fill")
+                Text("家長模式：秘密書目前可見")
+                Spacer()
+                Text("點此上鎖").fontWeight(.semibold)
+            }
+            .font(.footnote)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .background(Color.orange)
+        }
+        .buttonStyle(.plain)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+#Preview {
+    let vault = SecretVault()
+    return ShelfView()
+        .environment(LibraryStore(vault: vault))
+        .environment(vault)
+}

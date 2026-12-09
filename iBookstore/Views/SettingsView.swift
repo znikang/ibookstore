@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(SecretVault.self) private var vault
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var urlText = ""
+    @State private var showPasswordSheet = false
+    @State private var confirmClear = false
+
+    private var urlChanged: Bool {
+        urlText.trimmingCharacters(in: .whitespacesAndNewlines) != store.catalogURLString
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("https://example.com/books.json", text: $urlText, axis: .vertical)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.callout.monospaced())
+                    Button(urlChanged ? "儲存並同步" : "立即同步") {
+                        store.setCatalogURL(urlText)
+                        Task { await store.sync() }
+                    }
+                    .disabled(store.isSyncing || urlText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if urlText != LibraryStore.defaultCatalogURL {
+                        Button("還原為範例書單") { urlText = LibraryStore.defaultCatalogURL }
+                    }
+                } header: {
+                    Text("遠端書單網址")
+                } footer: {
+                    Text("書單是一個 JSON 檔，可放在 GitHub、網站或任何 https 位置。格式請見專案的 README。")
+                }
+
+                Section("狀態") {
+                    LabeledContent("書單名稱", value: store.catalog?.name ?? "—")
+                    LabeledContent("上次同步") {
+                        if store.isSyncing {
+                            ProgressView()
+                        } else {
+                            Text(store.lastSync?.formatted(date: .abbreviated, time: .shortened) ?? "尚未同步")
+                        }
+                    }
+                    LabeledContent("書籍", value: "\(store.visibleBooks.count) 本")
+                    LabeledContent("已下載", value: "\(store.downloadedVisibleCount) 本")
+                }
+
+                Section {
+                    Button(vault.hasPassword ? "變更家長密碼" : "設定家長密碼") {
+                        showPasswordSheet = true
+                    }
+                    if vault.isUnlocked {
+                        Button("立即上鎖") {
+                            vault.lock()
+                            dismiss()
+                        }
+                    }
+                } header: {
+                    Text("秘密書櫃")
+                } footer: {
+                    Text(vault.hasPassword
+                         ? "在書上長按可移入或移出秘密書櫃。要看秘密書時，在「我的書架」標題上長按 1 秒輸入密碼。App 切到背景或閒置 5 分鐘會自動上鎖。"
+                         : "設定密碼後，可以把不適合小孩看的書藏起來，沒輸入密碼時完全看不到。設定頁也會一起上鎖。")
+                }
+
+                Section {
+                    Button("刪除所有已下載的書", role: .destructive) { confirmClear = true }
+                        .disabled(store.local.isEmpty)
+                }
+            }
+            .navigationTitle("設定")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") {
+                        if urlChanged {
+                            store.setCatalogURL(urlText)
+                            Task { await store.sync() }
+                        }
+                        dismiss()
+                    }
+                }
+            }
+            .confirmationDialog("刪除所有已下載的書？", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("刪除", role: .destructive) { store.removeAllDownloads() }
+            } message: {
+                Text("書還會留在書架上，需要時可以再下載。")
+            }
+            .sheet(isPresented: $showPasswordSheet) {
+                SecretUnlockView(mode: vault.hasPassword ? .change : .setup)
+                    .environment(vault)
+            }
+            .onAppear { urlText = store.catalogURLString }
+        }
+    }
+}

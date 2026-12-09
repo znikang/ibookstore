@@ -1,0 +1,114 @@
+{
+  "name": "範例書單",
+  "categories": [
+    {
+      "id": "novel",
+      "name": "小說"
+    },
+    {
+      "id": "tech",
+      "name": "技術"
+    },
+    {
+      "id": "kids",
+      "name": "兒童"
+    },
+    {
+      "id": "notes",
+      "name": "筆記"
+    }
+  ],
+  "books": [
+    {
+      "id": "little-prince-notes",
+      "title": "小王子讀書筆記",
+      "author": "KK",
+      "category": "notes",
+      "version": "1.0",
+      "url": "pdf/little-prince-notes.pdf",
+      "format": "pdf",
+      "size": 489405
+    },
+    {
+      "id": "swift-basics",
+      "title": "Swift 入門",
+      "author": "KK",
+      "category": "tech",
+      "version": "1.2",
+      "url": "pdf/swift-basics.pdf",
+      "format": "pdf",
+      "size": 630091
+    },
+    {
+      "id": "swiftui-recipes",
+      "title": "SwiftUI 食譜",
+      "author": "KK",
+      "category": "tech",
+      "version": "1.0",
+      "url": "pdf/swiftui-recipes.pdf",
+      "format": "pdf",
+      "size": 456039
+    },
+    {
+      "id": "git-handbook",
+      "title": "Git 隨手冊",
+      "author": "KK",
+      "category": "tech",
+      "version": "2.1",
+      "url": "pdf/git-handbook.pdf",
+      "format": "pdf",
+      "size": 448478
+    },
+    {
+      "id": "night-train",
+      "title": "夜行列車",
+      "author": "林小雨",
+      "category": "novel",
+      "version": "1.0",
+      "url": "pdf/night-train.pdf",
+      "format": "pdf",
+      "size": 441912
+    },
+    {
+      "id": "moon-bakery",
+      "title": "月亮麵包店",
+      "author": "陳一一",
+      "category": "novel",
+      "version": "1.1",
+      "url": "pdf/moon-bakery.pdf",
+      "format": "pdf",
+      "size": 455912
+    },
+    {
+      "id": "dino-picture-book",
+      "title": "恐龍圖畫書",
+      "author": "繪本小組",
+      "category": "kids",
+      "version": "1.0",
+      "url": "pdf/dino-picture-book.pdf",
+      "format": "pdf",
+      "size": 473706
+    },
+    {
+      "id": "star-picture-book",
+      "title": "星星晚安",
+      "author": "繪本小組",
+      "category": "kids",
+      "version": "1.0",
+      "url": "pdf/star-picture-book.pdf",
+      "format": "pdf",
+      "size": 448223
+    },
+    {
+      "id": "grown-up-only",
+      "title": "大人專用（範例秘密書）",
+      "author": "KK",
+      "category": "novel",
+      "version": "1.0",
+      "url": "pdf/grown-up-only.pdf",
+      "format": "pdf",
+      "size": 291225,
+      "secret": true
+    }
+  ]
+}
