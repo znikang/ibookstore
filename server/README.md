@@ -69,6 +69,8 @@ server {
 
 ### 家人的帳號
 
+（用 `docker-compose.cloudflare.yml` 時，指令裡的 `docker compose` 改成 `docker compose -f docker-compose.cloudflare.yml`）
+
 ```bash
 # 用 docker-compose.nginx.yml 的話，每行 docker compose 後面加 -f docker-compose.nginx.yml
 docker compose exec app node server.js user add 爸爸      # 新增（會要你輸入密碼）
@@ -112,14 +114,44 @@ node server.js            # 預設跑在 http://localhost:8080
 
 前面要自己放一個有 HTTPS 的反向代理（Caddy、nginx 等），代理時記得設 `TRUST_PROXY=1`。
 
-## 沒有網域或固定 IP？
+## Cloudflare Tunnel（推薦：不用開 port、不用固定 IP）
 
-主機放家裡、沒有固定 IP 的話，可以用這些方式取得 https 網址：
+主機放家裡、沒有固定 IP，或不想動現有的 nginx，用 Cloudflare Tunnel 最簡單：主機主動連到 Cloudflare，Cloudflare 幫你處理 HTTPS。
+需要：一個 Cloudflare 帳號，和一個已經加到 Cloudflare 的網域（DNS 由 Cloudflare 管理）。
 
-- **Cloudflare Tunnel**：免開埠、免固定 IP，Cloudflare 幫你處理 HTTPS（需要一個放在 Cloudflare 的網域）
-- **Tailscale Funnel**：直接給你一個 `https://xxx.ts.net` 網址
+1. **建立 Tunnel**：Cloudflare 後台 → Networking → Tunnels → Create Tunnel，取個名字（例如 `ibookshelf`）。
+2. **複製 token**：畫面上的安裝指令裡，`eyJ` 開頭的那一長串就是 token。**不要執行那個指令**，把 token 貼到 `server/.env`：
+   ```
+   TUNNEL_TOKEN=eyJhIjoi...
+   ADMIN_USER=admin
+   ADMIN_PASSWORD=至少8個字的密碼
+   MAX_BOOK_MB=95
+   ```
+3. **設定網址**：在這個 Tunnel 的 Routes → Add route → Published application：
+   - Hostname：子網域填 `books`，網域選你的網域 → `books.你的網域.com`
+   - Service：`http://app:8080`（`app` 是 docker 裡書單伺服器的名稱）
+4. **啟動**：
+   ```bash
+   cd server
+   docker compose -f docker-compose.cloudflare.yml up -d
+   ```
+5. 打開 `https://books.你的網域.com/admin/` 登入，App 的書單網址填 `https://books.你的網域.com/books.json`。
 
-用這兩種方式時不需要 Caddy，把 tunnel 指向 `http://localhost:8080` 即可（記得設 `TRUST_PROXY=1`）。
+注意：
+- Cloudflare 免費方案**單次上傳上限 100 MB**，超過會失敗（下載沒有限制）。所以 `.env` 的 `MAX_BOOK_MB` 請設 95 以下。書檔超過 100 MB 的話，改用「主機上已經有 nginx」的方式直接上傳，或先把 PDF 壓縮。
+- token 等於這個 Tunnel 的鑰匙，拿到的人就能接管這個網址。不要 commit 進 git（`.env` 已經在 `.gitignore` 裡）。
+- 不用 Docker 的話：裝好 `cloudflared`，Service 改填 `http://localhost:8080`（或你的 PORT），執行 `sudo cloudflared service install <TUNNEL_TOKEN>`。
+
+**只想先試試看？** 不用帳號、不用網域，一個指令就能拿到一個臨時的 https 網址：
+
+```bash
+node server.js                                   # 先在本機跑起來（預設 8080）
+cloudflared tunnel --url http://localhost:8080   # 會印出 https://xxxx.trycloudflare.com
+```
+
+這個網址每次重開都會變，只適合測試，不要拿來做正式的書單網址。
+
+另一個選擇是 **Tailscale Funnel**，會給你一個 `https://xxx.ts.net` 網址。
 
 ## 設定（環境變數）
 
