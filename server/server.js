@@ -25,6 +25,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
+const { execFile, spawnSync } = require('child_process');
 const readline = require('readline');
 
 // ---------------------------------------------------------------- 設定
@@ -36,6 +37,8 @@ const MAX_BOOK_MB = Number(process.env.MAX_BOOK_MB) || 500;
 const MAX_COVER_MB = 15;
 const HISTORY_KEEP = Number(process.env.HISTORY_KEEP) || 100;
 const SESSION_DAYS = 30;
+// PDF 壓縮（需要 Ghostscript）：off / screen(72dpi) / ebook(150dpi，預設) / printer(300dpi)
+const PDF_COMPRESS = (process.env.PDF_COMPRESS || 'ebook').toLowerCase();
 
 const CATALOG_FILE = path.join(DATA_DIR, 'books.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
@@ -390,6 +393,54 @@ async function sha1File(file) {
   return hash.digest('hex');
 }
 
+// ---------------------------------------------------------------- PDF 壓縮
+//
+// 用 Ghostscript 重新輸出 PDF：圖片降到適合平板閱讀的解析度、合併重複的圖片與字型。
+// 只有變小 10% 以上才採用，否則保留原檔。同一時間只壓一本，避免把主機 CPU 吃滿。
+
+const GHOSTSCRIPT = (() => {
+  if (!['screen', 'ebook', 'printer', 'prepress'].includes(PDF_COMPRESS)) return null;
+  try {
+    return spawnSync('gs', ['--version'], { timeout: 5000 }).status === 0 ? 'gs' : null;
+  } catch {
+    return null;
+  }
+})();
+
+let compressQueue = Promise.resolve();
+
+/** 壓縮 input（PDF）。回傳 { before, after, out }；沒變小時 out 為 null。不支援時回傳 null。 */
+function compressPdf(input) {
+  if (!GHOSTSCRIPT) return Promise.resolve(null);
+  const job = compressQueue.then(async () => {
+    const before = (await fsp.stat(input)).size;
+    const out = `${input}.gs.pdf`;
+    try {
+      await new Promise((resolve, reject) => {
+        execFile(GHOSTSCRIPT, [
+          '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER',
+          '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.5',
+          `-dPDFSETTINGS=/${PDF_COMPRESS}`,
+          '-dDetectDuplicateImages=true', '-dCompressFonts=true',
+          `-sOutputFile=${out}`, input,
+        ], { timeout: 15 * 60 * 1000, maxBuffer: 1024 * 1024 }, (err) => (err ? reject(err) : resolve()));
+      });
+      const after = (await fsp.stat(out)).size;
+      const valid = after > 0 && (await readHead(out, 5)).toString('latin1') === '%PDF-';
+      if (valid && after < before * 0.9) return { before, after, out };
+      await fsp.unlink(out).catch(() => {});
+      return { before, after: before, out: null };
+    } catch (err) {
+      // 壓不動（損壞、加密的 PDF 等）就用原檔
+      console.warn(`PDF 壓縮失敗，改用原檔：${err.message}`);
+      await fsp.unlink(out).catch(() => {});
+      return { before, after: before, out: null };
+    }
+  });
+  compressQueue = job.catch(() => {});
+  return job;
+}
+
 // ---------------------------------------------------------------- App
 
 function createApp() {
@@ -495,7 +546,7 @@ function createApp() {
     catalog: state.catalog,
   });
 
-  app.get('/api/me', (req, res) => res.json({ user: req.user, maxBookMB: MAX_BOOK_MB, catalogKey: encKey }));
+  app.get('/api/me', (req, res) => res.json({ user: req.user, maxBookMB: MAX_BOOK_MB, catalogKey: encKey, pdfCompress: Boolean(GHOSTSCRIPT) }));
   app.get('/api/catalog', (req, res) => res.json(snapshot()));
 
   // 產生 QR Code（SVG）：I我家書架 設定連結、Wi-Fi 連線資訊
@@ -599,6 +650,7 @@ function createApp() {
   }
 
   app.post('/api/books/:id/file', upload(MAX_BOOK_MB), async (req, res) => {
+    let compression = null;
     await withUploadedFile(req, async (file) => {
       const ext = path.extname(Buffer.from(file.originalname, 'latin1').toString('utf8')).slice(1).toLowerCase();
       if (!BOOK_EXTENSIONS.has(ext)) {
@@ -609,6 +661,14 @@ function createApp() {
       }
       const requested = String(req.body?.version || '').trim();
       if (requested && !VERSION_RE.test(requested)) throw new HttpError(400, '版本號格式錯誤（例如 1.0、2.1.3）');
+      findBook(state.catalog, req.params.id);
+
+      // PDF 先壓縮（較慢，不佔住書單的修改鎖）
+      if (ext === 'pdf' && req.body?.compress !== '0') {
+        compression = await compressPdf(file.path);
+        if (compression?.out) await fsp.rename(compression.out, file.path);
+      }
+      const size = (await fsp.stat(file.path)).size;
 
       await mutate(req.user, `上傳書檔 ${req.params.id}`, async (c) => {
         const book = findBook(c, req.params.id);
@@ -621,10 +681,46 @@ function createApp() {
         book.version = version;
         book.url = `files/books/${name}`;
         book.format = ext;
-        book.size = file.size;
+        book.size = size;
       });
     });
-    res.json(snapshot());
+    res.json({ ...snapshot(), compression });
+  });
+
+  // 壓縮已經上傳的 PDF：產生新檔（版本號 +1），App 會看到有新版
+  app.post('/api/books/:id/compress', async (req, res) => {
+    if (!GHOSTSCRIPT) throw new HttpError(400, '伺服器沒有安裝 Ghostscript，無法壓縮 PDF');
+    const book = findBook(state.catalog, req.params.id);
+    if (!book.url || book.format !== 'pdf') throw new HttpError(400, '這本書不是 PDF');
+    const src = path.join(DATA_DIR, book.url);
+    if (!src.startsWith(BOOKS_DIR + path.sep) || !fs.existsSync(src)) throw new HttpError(404, '找不到書檔');
+
+    const tmp = path.join(TMP_DIR, `compress-${crypto.randomBytes(6).toString('hex')}.pdf`);
+    await fsp.copyFile(src, tmp);
+    try {
+      const compression = await compressPdf(tmp);
+      if (!compression?.out) {
+        return res.json({ ...snapshot(), compression: compression || { before: book.size, after: book.size } });
+      }
+      const size = compression.after;
+      await mutate(req.user, `壓縮 PDF ${req.params.id}`, async (c) => {
+        const b = findBook(c, req.params.id);
+        if (b.url !== book.url) throw new HttpError(409, '書檔剛被其他人換掉了，請重新整理再試');
+        const version = bumpVersion(b.version);
+        let name = `${safeName(b.id)}-v${safeName(version)}.pdf`;
+        if (fs.existsSync(path.join(BOOKS_DIR, name))) {
+          name = `${safeName(b.id)}-v${safeName(version)}-${crypto.randomBytes(3).toString('hex')}.pdf`;
+        }
+        await fsp.rename(compression.out, path.join(BOOKS_DIR, name));
+        b.version = version;
+        b.url = `files/books/${name}`;
+        b.size = size;
+      });
+      res.json({ ...snapshot(), compression });
+    } finally {
+      await fsp.unlink(tmp).catch(() => {});
+      await fsp.unlink(`${tmp}.gs.pdf`).catch(() => {});
+    }
   });
 
   app.post('/api/books/:id/cover', upload(MAX_COVER_MB), async (req, res) => {
@@ -822,4 +918,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { createApp, loadCatalog, bumpVersion, slugify, normalizeCatalog, encryptCatalog, decryptCatalog };
+module.exports = { compressPdf, createApp, loadCatalog, bumpVersion, slugify, normalizeCatalog, encryptCatalog, decryptCatalog };

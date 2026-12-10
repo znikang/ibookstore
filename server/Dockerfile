@@ -1,6 +1,9 @@
 FROM node:22-alpine
 
 WORKDIR /app
+
+# Ghostscript：上傳 PDF 時壓縮，讓 App 下載更快
+RUN apk add --no-cache ghostscript
 ENV NODE_ENV=production \
     DATA_DIR=/data \
     PORT=8080

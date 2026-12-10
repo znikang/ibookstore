@@ -164,12 +164,14 @@ cloudflared tunnel --url http://localhost:8080   # 會印出 https://xxxx.tryclo
 | `PORT` | 8080 | |
 | `DATA_DIR` | `./data` | 資料夾 |
 | `TRUST_PROXY` | | 在反向代理後面時設 `1` |
+| `PDF_COMPRESS` | `ebook` | 上傳 PDF 時壓縮：`ebook`（約 150 dpi，平板閱讀用）、`printer`（300 dpi，較清楚但較大）、`screen`（72 dpi，最小）、`off`（不壓縮）。需要 Ghostscript，Docker 版已內建 |
 | `CATALOG_ENCRYPT` | 開 | 設 `0` 就不加密 `books.json`（給還沒更新的舊版 App 用） |
 
 ## 運作方式
 
 - **檔名帶版本號**：書檔存成 `書ID-v1.2.pdf`，封面檔名含內容雜湊。換版本或換圖就換網址，所以可以放心長期快取，也可以在前面加 CDN。
 - **書單短快取**：`books.json` 只快取 30 秒，App 下拉同步很快就拿得到新版。
+- **PDF 壓縮**：上傳 PDF 時用 Ghostscript 重新輸出（圖片降到約 150 dpi、合併重複圖片與字型），掃描書通常能小好幾倍；變小不到 10% 就保留原檔。後台上傳時可以取消勾選；已經上傳的書在編輯面板按「壓縮這本 PDF」，會產生新版（版本號 +1），App 會看到更新。不用 Docker 的話要先安裝 Ghostscript（Rocky / RHEL：`sudo dnf install ghostscript`；Ubuntu：`sudo apt install ghostscript`；macOS：`brew install ghostscript`）。
 - **草稿**：還沒上傳書檔的書不會出現在 App 的書單裡。
 - **書單加密**：`books.json` 用 AES-256-GCM 加密，直接打開網址只看得到亂碼。金鑰在 `data/.catalog-key`，只放在後台「設定卡 QR」的連結裡（`books.json#k=…`，`#` 後面不會送到伺服器），所以 App 要用這張 QR Code 設定才讀得懂。舊的設定要重掃一次。想換金鑰：刪掉 `data/.catalog-key` 重新啟動，再重掃 QR Code。注意：書檔和封面本身沒有加密，只是沒有書單就不知道網址。
 - **秘密書**：勾選「秘密書」後，App 上要輸入家長密碼才看得到。

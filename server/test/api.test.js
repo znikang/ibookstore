@@ -18,6 +18,37 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   '1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
 const PDF = Buffer.from('%PDF-1.4\n%test\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
+/** 產生一個含大張高畫質圖片的 PDF（模擬掃描書） */
+function makeImagePdf() {
+  const w = 1600, h = 2200;
+  const rgb = Buffer.alloc(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 3;
+    rgb[i] = (x * 7 + y * 3) & 255; rgb[i + 1] = (x ^ y) & 255; rgb[i + 2] = ((x * y) >> 6) & 255;
+  }
+  const zlib = require('zlib');
+  const img = zlib.deflateSync(rgb);
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>',
+  ];
+  const content = 'q 595 0 0 842 0 0 cm /Im0 Do Q';
+  const parts = [Buffer.from('%PDF-1.4\n')];
+  const offsets = [];
+  let len = parts[0].length;
+  const push = (b) => { parts.push(b); len += b.length; };
+  objs.forEach((o, i) => { offsets.push(len); push(Buffer.from(`${i + 1} 0 obj\n${o}\nendobj\n`)); });
+  offsets.push(len);
+  push(Buffer.from(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${img.length} >>\nstream\n`));
+  push(img); push(Buffer.from('\nendstream\nendobj\n'));
+  offsets.push(len);
+  push(Buffer.from(`5 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`));
+  const xref = len;
+  push(Buffer.from(`xref\n0 6\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
+  return Buffer.concat(parts);
+}
+
 async function main() {
   assert.strictEqual(bumpVersion('1.2'), '1.3');
   assert.strictEqual(bumpVersion('1.0.9'), '1.0.10');
@@ -203,6 +234,40 @@ async function main() {
     assert.match(qr.svg, /^<svg/);
     ok(await call('POST', '/api/qr', { text: 'WIFI:T:WPA;S:home;P:pass\\;word;;' }));
     ok(await call('POST', '/api/qr', { text: 'https://evil.example.com' }), 400);
+
+    // ---- PDF 壓縮（有 Ghostscript 才測）
+    if (ok(await call('GET', '/api/me')).pdfCompress) {
+      const bigPdf = makeImagePdf();
+      ok(await call('POST', '/api/books', { id: 'scan', title: '掃描書' }), 201);
+      // 上傳時壓縮
+      fd = new FormData();
+      fd.append('file', new Blob([bigPdf]), 'scan.pdf');
+      let rr = ok(await call('POST', '/api/books/scan/file', fd));
+      assert.ok(rr.compression && rr.compression.after < rr.compression.before * 0.9, JSON.stringify(rr.compression));
+      let sb = rr.catalog.books.find((b) => b.id === 'scan');
+      assert.strictEqual(sb.size, rr.compression.after);
+      const onDisk = fs.statSync(path.join(process.env.DATA_DIR, sb.url)).size;
+      assert.strictEqual(onDisk, sb.size);
+      assert.strictEqual(fs.readFileSync(path.join(process.env.DATA_DIR, sb.url)).subarray(0, 5).toString(), '%PDF-');
+      // 不壓縮上傳 → 原始大小
+      fd = new FormData();
+      fd.append('compress', '0');
+      fd.append('file', new Blob([bigPdf]), 'scan.pdf');
+      rr = ok(await call('POST', '/api/books/scan/file', fd));
+      sb = rr.catalog.books.find((b) => b.id === 'scan');
+      assert.strictEqual(sb.size, bigPdf.length);
+      const before = sb.version;
+      // 壓縮已上傳的書 → 新版本、變小
+      rr = ok(await call('POST', '/api/books/scan/compress'));
+      sb = rr.catalog.books.find((b) => b.id === 'scan');
+      assert.notStrictEqual(sb.version, before);
+      assert.ok(sb.size < bigPdf.length * 0.9);
+      // 再壓一次：已經很精簡，不會變壞
+      ok(await call('POST', '/api/books/scan/compress'));
+      console.log('  PDF 壓縮：', bigPdf.length, '→', sb.size);
+    } else {
+      console.log('  （沒有 Ghostscript，略過 PDF 壓縮測試）');
+    }
 
     // 登出
     ok(await call('POST', '/api/logout'));

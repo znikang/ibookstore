@@ -27,6 +27,7 @@ let snap = null;          // { revision, catalog, ... }
 let filter = 'all';
 let query = '';
 let maxBookMB = 500;
+let pdfCompress = false;   // 伺服器能不能壓縮 PDF（有 Ghostscript）
 let catalogKey = null;     // 書單加密金鑰（只放在設定連結的 #k= 裡）
 let editing = null;       // { id, isNew, pendingFile, pendingCover, initial }
 
@@ -135,6 +136,7 @@ async function start() {
     const me = await api('GET', '/api/me');
     maxBookMB = me.maxBookMB || maxBookMB;
     catalogKey = me.catalogKey || null;
+    pdfCompress = Boolean(me.pdfCompress);
     $('#user-name').textContent = `（${me.user}）`;
     setSnap(await api('GET', '/api/catalog'));
     $('#login').hidden = true;
@@ -341,13 +343,43 @@ function renderDrawerFiles() {
   } else if (book.url) {
     icon.textContent = (book.format || 'FILE').toUpperCase().slice(0, 5);
     icon.classList.add('has-file');
-    $('#file-status').innerHTML = `v${esc(book.version)} · ${fmtSize(book.size)} · <a href="${esc(fileURL(book.url))}" target="_blank" rel="noopener">開啟</a><br>拖曳新檔案到這裡可以發新版`;
+    const canCompress = pdfCompress && book.format === 'pdf' && !editing.isNew;
+    $('#file-status').innerHTML = `v${esc(book.version)} · ${fmtSize(book.size)} · <a href="${esc(fileURL(book.url))}" target="_blank" rel="noopener">開啟</a>`
+      + (canCompress ? ' · <button type="button" class="link" id="compress-pdf">壓縮這本 PDF</button>' : '')
+      + '<br>拖曳新檔案到這裡可以發新版';
+    $('#compress-pdf')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); compressCurrentPdf(); });
   } else {
     icon.textContent = '—';
     icon.classList.remove('has-file');
     $('#file-status').textContent = '還沒有書檔。拖曳到這裡，或點一下選擇';
   }
   $('#book-meta').textContent = book.url ? `書檔：${fileURL(book.url)}` : '';
+  const pendingPdf = editing.pendingFile && /\.pdf$/i.test(editing.pendingFile.name);
+  $('#compress-option').hidden = !(pdfCompress && pendingPdf);
+}
+
+function compressionText(c) {
+  if (!c) return '';
+  if (c.after < c.before) return `PDF 已壓縮：${fmtSize(c.before)} → ${fmtSize(c.after)}（省 ${Math.round((1 - c.after / c.before) * 100)}%）`;
+  return 'PDF 已經很精簡，壓縮後沒有明顯變小，保留原檔';
+}
+
+/** 壓縮已上傳的 PDF：伺服器產生新檔、版本號 +1 */
+async function compressCurrentPdf() {
+  const book = currentBook();
+  if (!book) return;
+  const button = $('#compress-pdf');
+  if (button) { button.disabled = true; button.textContent = '壓縮中，大檔可能要一兩分鐘…'; }
+  try {
+    const r = await api('POST', `/api/books/${encodeURIComponent(book.id)}/compress`);
+    setSnap(r);
+    toast(compressionText(r.compression));
+    // 版本號變了：關掉編輯面板，避免儲存時把版本改回去
+    closeDrawer(true);
+  } catch (err) {
+    toast(err.message, 'error');
+    if (button) { button.disabled = false; button.textContent = '壓縮這本 PDF'; }
+  }
 }
 
 // 新書時，書名改變要同步更新預覽封面
@@ -378,6 +410,7 @@ form.addEventListener('submit', async (e) => {
 
   const button = $('#save-book');
   button.disabled = true;
+  let compressMsg = '';
   try {
     let id = editing.id;
     if (editing.isNew) {
@@ -395,9 +428,18 @@ form.addEventListener('submit', async (e) => {
     }
     if (editing.pendingFile) {
       button.textContent = '上傳書檔…';
-      setSnap(await uploadFile(`/api/books/${encodeURIComponent(id)}/file`, editing.pendingFile, { version: values.version }, (p) => setProgress('#file-drop', p)));
+      const isPdf = /\.pdf$/i.test(editing.pendingFile.name);
+      const compress = pdfCompress && isPdf && $('#compress-upload').checked;
+      const r = await uploadFile(`/api/books/${encodeURIComponent(id)}/file`, editing.pendingFile,
+        { version: values.version, compress: compress ? '1' : '0' },
+        (p) => {
+          setProgress('#file-drop', p);
+          if (compress && p >= 1) button.textContent = '壓縮 PDF 中…';
+        });
+      setSnap(r);
+      compressMsg = compress ? compressionText(r.compression) : '';
     }
-    toast(editing.isNew ? `已新增「${values.title}」` : '已儲存');
+    toast([editing.isNew ? `已新增「${values.title}」` : '已儲存', compressMsg].filter(Boolean).join('，'));
     closeDrawer(true);
   } catch (err) {
     $('#book-error').textContent = err.message;

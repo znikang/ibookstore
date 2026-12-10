@@ -279,3 +279,7 @@ main { padding: 8px 20px 80px; max-width: 1400px; margin: 0 auto; }
 .check { display: flex; flex-direction: row; align-items: center; gap: 6px; padding-bottom: 10px; color: var(--fg); }
 #modal:has(.qr-grid) { width: min(720px, calc(100% - 32px)); }
 @media (max-width: 640px) { .qr-grid { grid-template-columns: 1fr; } }
+
+/* 上傳 PDF 時自動壓縮 */
+.compress-option { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted, #6b6259); margin: -4px 2px 8px; line-height: 1.4; cursor: pointer; }
+.compress-option input { margin-top: 2px; }
