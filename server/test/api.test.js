@@ -12,7 +12,7 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ibookstore-test-')
 process.env.ADMIN_USER = 'mom';
 process.env.ADMIN_PASSWORD = 'password123';
 
-const { createApp, loadCatalog, bumpVersion } = require('../server');
+const { createApp, loadCatalog, bumpVersion, decryptCatalog } = require('../server');
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000' +
   '1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
@@ -44,17 +44,28 @@ async function main() {
     if (set) cookie = set.split(';')[0];
     return raw ? res : { status: res.status, data: await res.json().catch(() => null), res };
   }
+  // 公開書單是加密的：用伺服器產生的金鑰解開
+  const catalogKey = fs.readFileSync(path.join(process.env.DATA_DIR, '.catalog-key'), 'utf8').trim();
+  async function feed() {
+    const r = await call('GET', '/books.json' + '');
+    assert.strictEqual(r.data.format, 'ibookstore-encrypted-v1', '書單沒有加密');
+    assert.ok(!('books' in r.data));
+    return { ...r, data: JSON.parse(decryptCatalog(r.data, catalogKey)) };
+  }
   const ok = (r, status = 200) => { assert.strictEqual(r.status, status, JSON.stringify(r.data)); return r.data; };
 
   try {
     // 公開書單
-    let r = await call('GET', '/books.json');
+    let r = await feed();
     assert.strictEqual(r.status, 200);
     assert.deepStrictEqual(r.data.books, []);
     assert.match(r.res.headers.get('cache-control'), /max-age=30/);
 
     // 未登入
     ok(await call('GET', '/api/catalog'), 401);
+    // 金鑰錯就解不開
+    const enc = (await call('GET', '/books.json' + '')).data;
+    assert.throws(() => decryptCatalog(enc, Buffer.alloc(32).toString('base64url')));
     // 沒有自訂標頭 → 擋下（CSRF）
     r = await call('POST', '/api/login', { username: 'mom', password: 'password123' }, { headers: { 'X-Requested-With': '' } });
     assert.strictEqual(r.status, 403);
@@ -63,7 +74,9 @@ async function main() {
     // 登入
     ok(await call('POST', '/api/login', { username: 'mom', password: 'password123' }));
     assert.ok(cookie.startsWith('sid='));
-    assert.strictEqual(ok(await call('GET', '/api/me')).user, 'mom');
+    const me = ok(await call('GET', '/api/me'));
+    assert.strictEqual(me.user, 'mom');
+    assert.strictEqual(me.catalogKey, catalogKey, '後台拿得到金鑰來做 QR Code');
 
     // 分類
     let snap = ok(await call('PUT', '/api/categories', { categories: [{ id: 'kids', name: '兒童' }, { id: 'novel', name: '小說' }] }));
@@ -79,7 +92,7 @@ async function main() {
     ok(await call('POST', '/api/books', { title: '' }), 400);
 
     // 還沒上傳書檔的書不出現在公開書單
-    assert.strictEqual((await call('GET', '/books.json')).data.books.length, 0);
+    assert.strictEqual((await feed()).data.books.length, 0);
 
     // 上傳書檔：第一次沿用版本 1.0，第二次自動 +1
     let fd = new FormData();
@@ -145,14 +158,14 @@ async function main() {
     assert.strictEqual(snap.catalog.books.find((b) => b.id === id).category, undefined);
 
     // 公開 books.json 反映變更；App 用相對路徑解析
-    r = await call('GET', '/books.json');
+    r = await feed();
     assert.deepStrictEqual(r.data.books.map((b) => b.id), [id], 'moon 沒有書檔，不公開');
     assert.strictEqual(new URL(r.data.books[0].url, `${base}/books.json`).href, `${base}/files/books/${id}-v2.0.pdf`);
     assert.strictEqual(new URL(r.data.books[0].cover, `${base}/books.json`).href, `${base}/${book.cover}`);
     fd = new FormData();
     fd.append('file', new Blob([PDF]), 'moon.pdf');
     ok(await call('POST', '/api/books/moon/file', fd));
-    r = await call('GET', '/books.json');
+    r = await feed();
     assert.strictEqual(r.data.books.find((b) => b.id === 'moon').secret, true);
 
     // 備份與還原

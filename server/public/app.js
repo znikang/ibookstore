@@ -27,6 +27,7 @@ let snap = null;          // { revision, catalog, ... }
 let filter = 'all';
 let query = '';
 let maxBookMB = 500;
+let catalogKey = null;     // 書單加密金鑰（只放在設定連結的 #k= 裡）
 let editing = null;       // { id, isNew, pendingFile, pendingCover, initial }
 
 // ---------------------------------------------------------------- 工具
@@ -133,6 +134,7 @@ async function start() {
   try {
     const me = await api('GET', '/api/me');
     maxBookMB = me.maxBookMB || maxBookMB;
+    catalogKey = me.catalogKey || null;
     $('#user-name').textContent = `（${me.user}）`;
     setSnap(await api('GET', '/api/catalog'));
     $('#login').hidden = true;
@@ -175,7 +177,7 @@ function render() {
   const { catalog } = snap;
   $('#catalog-name').textContent = catalog.name;
   document.title = `${catalog.name} – I我家書架 書單管理`;
-  $('#feed-url').textContent = `${location.origin}/books.json`;
+  $('#feed-url').textContent = feedURL();
 
   // 分類標籤
   const { categories, counts, secretCount } = categoriesWithCounts();
@@ -739,8 +741,13 @@ start();
 
 // ---------------------------------------------------------------- 設定卡（QR Code）
 
+/** App 用的書單網址；加密時 # 後面帶金鑰（不會送到伺服器） */
+function feedURL() {
+  return `${location.origin}/books.json${catalogKey ? `#k=${catalogKey}` : ''}`;
+}
+
 function setupLink() {
-  return `ibookstore://setup?catalog=${encodeURIComponent(`${location.origin}/books.json`)}`;
+  return `ibookstore://setup?catalog=${encodeURIComponent(feedURL())}`;
 }
 
 /** Wi-Fi QR Code 格式：特殊字元 \ ; , : " 前面要加反斜線 */
@@ -768,7 +775,8 @@ async function showSetupCard() {
         <h3>設定 I我家書架</h3>
         <div class="qr">${appSVG}</div>
         <p>用 iPhone / iPad 的<strong>相機 App</strong> 掃描，會打開 I我家書架 並設定好書單。也可以在 App 的「設定 → 掃描 QR Code」掃。</p>
-        <code class="small-url">${esc(location.origin)}/books.json</code>
+        <code class="small-url">${esc(feedURL())}</code>
+        ${catalogKey ? '<p class="small">書單已加密：直接打開網址只會看到亂碼，只有掃這張 QR Code 設定的 App 讀得懂。請不要把這張卡公開。</p>' : ''}
       </div>
       <div class="qr-block" id="wifi-block">
         <h3>連上 Wi-Fi（選填）</h3>

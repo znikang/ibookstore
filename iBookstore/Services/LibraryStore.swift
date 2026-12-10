@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 
@@ -119,11 +120,14 @@ final class LibraryStore {
 
     func sync() async {
         guard !isSyncing else { return }
-        guard let url = URL(string: catalogURLString), let scheme = url.scheme?.lowercased(),
+        guard let fullURL = URL(string: catalogURLString), let scheme = fullURL.scheme?.lowercased(),
               ["http", "https"].contains(scheme) else {
             errorMessage = "書單網址無效，請到設定頁確認。"
             return
         }
+        // 網址 # 後面的 k=… 是書單的解密金鑰，不會送到伺服器
+        let key = CatalogCrypto.key(from: fullURL)
+        let url = CatalogCrypto.stripFragment(fullURL)
         isSyncing = true
         defer { isSyncing = false }
 
@@ -135,16 +139,19 @@ final class LibraryStore {
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw Downloader.DownloadError.http(http.statusCode)
             }
-            var fetched = try JSONDecoder().decode(Catalog.self, from: data)
+            let json = try CatalogCrypto.decryptIfNeeded(data, key: key)
+            var fetched = try JSONDecoder().decode(Catalog.self, from: json)
             var seen = Set<String>()
             fetched.books = fetched.books
                 .filter { seen.insert($0.id).inserted }   // 去除重複 id
                 .map { $0.resolved(against: url) }
             // 使用者在同步期間改了網址就丟棄這次結果
-            guard url.absoluteString == catalogURLString else { return }
+            guard fullURL.absoluteString == catalogURLString else { return }
             catalog = fetched
             lastSync = .now
             saveSnapshot()
+        } catch let error as CatalogCrypto.CryptoError {
+            errorMessage = error.message
         } catch is DecodingError {
             errorMessage = "書單格式錯誤，無法解析 JSON。"
         } catch {
@@ -271,5 +278,65 @@ final class LibraryStore {
         values.isExcludedFromBackup = true
         try? url.setResourceValues(values)
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+    }
+}
+
+// MARK: - 書單加密
+
+/// 伺服器可以把 books.json 加密（AES-256-GCM），金鑰放在書單網址的 #k=… 裡。
+/// 加密的書單長這樣：{"format":"ibookstore-encrypted-v1","data":"<base64(nonce ‖ 密文 ‖ tag)>"}
+/// 沒加密的一般 JSON 書單照舊讀取。
+enum CatalogCrypto {
+    static let format = "ibookstore-encrypted-v1"
+
+    enum CryptoError: Error {
+        case missingKey, badKey
+
+        var message: String {
+            switch self {
+            case .missingKey: return "這份書單已加密，請用後台「設定卡 QR」重新掃描設定。"
+            case .badKey: return "書單解密失敗：金鑰不對，請用後台「設定卡 QR」重新掃描設定。"
+            }
+        }
+    }
+
+    private struct Envelope: Decodable {
+        let format: String
+        let data: String
+    }
+
+    /// 從網址的 fragment（#k=…）取出 32 bytes 金鑰。
+    static func key(from url: URL) -> SymmetricKey? {
+        guard let fragment = url.fragment else { return nil }
+        for part in fragment.split(separator: "&") {
+            let pair = part.split(separator: "=", maxSplits: 1)
+            guard pair.count == 2, pair[0] == "k", let bytes = base64URLDecode(String(pair[1])),
+                  bytes.count == 32 else { continue }
+            return SymmetricKey(data: bytes)
+        }
+        return nil
+    }
+
+    static func stripFragment(_ url: URL) -> URL {
+        guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false), c.fragment != nil else { return url }
+        c.fragment = nil
+        return c.url ?? url
+    }
+
+    /// 是加密書單就解密，不是就原樣回傳。
+    static func decryptIfNeeded(_ data: Data, key: SymmetricKey?) throws -> Data {
+        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
+              envelope.format == format else { return data }
+        guard let key else { throw CryptoError.missingKey }
+        guard let combined = Data(base64Encoded: envelope.data),
+              let box = try? AES.GCM.SealedBox(combined: combined),
+              let plain = try? AES.GCM.open(box, using: key) else { throw CryptoError.badKey }
+        return plain
+    }
+
+    private static func base64URLDecode(_ s: String) -> Data? {
+        var b = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b.count % 4 != 0 { b += "=" }
+        return Data(base64Encoded: b)
     }
 }

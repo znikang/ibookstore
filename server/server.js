@@ -4,7 +4,7 @@
  * I我家書架 書單伺服器
  *
  * 公開：
- *   GET  /books.json            App 讀取的書單
+ *   GET  /books.json            App 讀取的書單（預設加密，金鑰只在設定 QR Code 裡）
  *   GET  /files/books/<檔名>     書檔（檔名含版本號，可長期快取）
  *   GET  /files/covers/<檔名>    封面
  * 後台（需登入）：
@@ -40,6 +40,9 @@ const SESSION_DAYS = 30;
 const CATALOG_FILE = path.join(DATA_DIR, 'books.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SECRET_FILE = path.join(DATA_DIR, '.session-secret');
+const CATALOG_KEY_FILE = path.join(DATA_DIR, '.catalog-key');
+// 書單加密：預設開啟；CATALOG_ENCRYPT=0 可關閉（給還沒更新的舊版 App）
+const ENCRYPT_CATALOG = !/^(0|false|no|off)$/i.test(process.env.CATALOG_ENCRYPT || '');
 const FILES_DIR = path.join(DATA_DIR, 'files');
 const BOOKS_DIR = path.join(FILES_DIR, 'books');
 const COVERS_DIR = path.join(FILES_DIR, 'covers');
@@ -107,6 +110,36 @@ function sessionSecret() {
     fs.writeFileSync(SECRET_FILE, secret, { mode: 0o600 });
     return secret;
   }
+}
+
+// ---------------------------------------------------------------- 書單加密
+//
+// /books.json 用 AES-256-GCM 加密。金鑰只放在設定連結的 #k=… 裡（網址 # 後面的部分
+// 瀏覽器和 App 都不會送給伺服器），所以直接打開書單網址只會看到一串亂碼。
+
+function catalogKey() {
+  try {
+    const key = fs.readFileSync(CATALOG_KEY_FILE, 'utf8').trim();
+    if (Buffer.from(key, 'base64url').length === 32) return key;
+  } catch { /* 第一次啟動 */ }
+  const key = crypto.randomBytes(32).toString('base64url');
+  fs.writeFileSync(CATALOG_KEY_FILE, key, { mode: 0o600 });
+  return key;
+}
+
+/** 回傳 { format, data }，data = base64(nonce 12 bytes ‖ 密文 ‖ tag 16 bytes) */
+function encryptCatalog(text, key) {
+  const nonce = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), nonce);
+  const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  return { format: 'ibookstore-encrypted-v1', data: Buffer.concat([nonce, body, cipher.getAuthTag()]).toString('base64') };
+}
+
+function decryptCatalog(envelope, key) {
+  const raw = Buffer.from(envelope.data, 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), raw.subarray(0, 12));
+  decipher.setAuthTag(raw.subarray(raw.length - 16));
+  return Buffer.concat([decipher.update(raw.subarray(12, raw.length - 16)), decipher.final()]).toString('utf8');
 }
 
 function sign(value, secret) {
@@ -362,6 +395,7 @@ async function sha1File(file) {
 function createApp() {
   const app = express();
   const secret = sessionSecret();
+  const encKey = ENCRYPT_CATALOG ? catalogKey() : null;
   const loginFailures = new Map(); // key → { count, until }
 
   if (process.env.TRUST_PROXY) app.set('trust proxy', true);
@@ -381,7 +415,8 @@ function createApp() {
     res.set('Access-Control-Allow-Origin', '*');
     // 還沒上傳書檔的書是草稿，不給 App 看（空的 url 會被 App 解析成書單本身）
     const published = { ...state.catalog, books: state.catalog.books.filter((b) => b.url) };
-    res.type('application/json').send(JSON.stringify(published, null, 2));
+    const text = JSON.stringify(published, null, 2);
+    res.type('application/json').send(encKey ? JSON.stringify(encryptCatalog(text, encKey)) : text);
   });
 
   app.use('/files', express.static(FILES_DIR, {
@@ -460,7 +495,7 @@ function createApp() {
     catalog: state.catalog,
   });
 
-  app.get('/api/me', (req, res) => res.json({ user: req.user, maxBookMB: MAX_BOOK_MB }));
+  app.get('/api/me', (req, res) => res.json({ user: req.user, maxBookMB: MAX_BOOK_MB, catalogKey: encKey }));
   app.get('/api/catalog', (req, res) => res.json(snapshot()));
 
   // 產生 QR Code（SVG）：I我家書架 設定連結、Wi-Fi 連線資訊
@@ -787,4 +822,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { createApp, loadCatalog, bumpVersion, slugify, normalizeCatalog };
+module.exports = { createApp, loadCatalog, bumpVersion, slugify, normalizeCatalog, encryptCatalog, decryptCatalog };
