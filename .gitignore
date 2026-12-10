@@ -11,3 +11,6 @@ build/
 server/node_modules/
 server/data/
 server/.env
+
+# App Store 上架用的截圖與素材（只留在本機）
+/up/
