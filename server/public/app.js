@@ -168,11 +168,23 @@ function visibleBooks() {
 
 function coverHTML(book, previewURL) {
   const src = previewURL || (book.cover ? fileURL(book.cover) : '');
-  if (src) return `<div class="cover"><img src="${esc(src)}" alt="" loading="lazy"></div>`;
   const s = swatch(book.id || book.title || '');
+  if (src) {
+    // 方形或小圖（例如 60×60 的圖示）載入後會改成「圖示放在色塊中間」，跟 App 一樣
+    return `<div class="cover" style="--fill:${s.fill};--ink:${s.text}"><img src="${esc(src)}" alt="" loading="lazy">`
+      + `<span class="icon-title">${esc(book.title || '')}</span></div>`;
+  }
   return `<div class="cover"><div class="auto" style="background:${s.fill};color:${s.text}">
     <span>${esc(book.title || '新書')}</span>${book.author ? `<small>${esc(book.author)}</small>` : ''}</div></div>`;
 }
+
+/** 接近 2:3 的圖鋪滿封面，其他（方形、小圖）當成圖示顯示 */
+function fitCover(img) {
+  const r = img.naturalWidth / Math.max(img.naturalHeight, 1);
+  const bookShaped = r > 0.55 && r < 0.8 && img.naturalWidth >= 120;
+  img.closest('.cover')?.classList.toggle('icon', !bookShaped);
+}
+document.addEventListener('load', (e) => { if (e.target.matches?.('.cover img')) fitCover(e.target); }, true);
 
 function render() {
   if (!snap) return;

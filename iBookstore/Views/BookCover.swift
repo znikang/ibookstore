@@ -14,12 +14,51 @@ struct BookCover: View {
                     GeneratedCover(book: book)
                     // 書單有 cover 就蓋在上面；沒有或載入失敗時露出自動封面
                     if let cover = book.cover, let url = URL(string: cover) {
-                        CachedCoverImage(url: url)
+                        CachedCoverImage(url: url, book: book)
                     }
                 }
             }
             .clipShape(shape)
             .shadow(color: .black.opacity(0.15), radius: 2, x: 0, y: 1)
+    }
+}
+
+/// 封面圖不是書本比例（例如 60×60 的方形小圖、App 圖示）時：
+/// 不拉伸裁切，把圖放在自動封面的色塊中間，下面寫書名。
+struct IconCover: View {
+    let image: UIImage
+    let book: RemoteBook
+
+    var body: some View {
+        let swatch = BookPalette.swatch(for: book.id)
+        GeometryReader { geo in
+            let side = min(geo.size.width * 0.66, geo.size.height * 0.5)
+            ZStack {
+                swatch.fill
+                VStack(spacing: geo.size.height * 0.06) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: side, height: side)
+                        .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous))
+                        .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                    Text(book.title)
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(swatch.text)
+                        .padding(.horizontal, 6)
+                }
+            }
+        }
+    }
+
+    /// 接近 2:3（書本直式）的圖才直接鋪滿封面
+    static func isBookShaped(_ image: UIImage) -> Bool {
+        let r = image.size.width / max(image.size.height, 1)
+        return r > 0.55 && r < 0.8 && image.size.width >= 120
     }
 }
 

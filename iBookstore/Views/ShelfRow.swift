@@ -8,7 +8,7 @@ struct ShelfRow: View {
     let onMakeSecret: (RemoteBook) -> Void
     var onNotes: (RemoteBook) -> Void = { _ in }
 
-    private let spacing: CGFloat = 18
+    private let spacing: CGFloat = 14
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,7 +19,7 @@ struct ShelfRow: View {
                 }
                 fillers
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 18)
 
             ShelfPlank()
 
@@ -30,7 +30,7 @@ struct ShelfRow: View {
                 }
                 fillers
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 18)
             .padding(.top, 6)
             .padding(.bottom, 22)
         }

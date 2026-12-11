@@ -283,3 +283,9 @@ main { padding: 8px 20px 80px; max-width: 1400px; margin: 0 auto; }
 /* 上傳 PDF 時自動壓縮 */
 .compress-option { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted, #6b6259); margin: -4px 2px 8px; line-height: 1.4; cursor: pointer; }
 .compress-option input { margin-top: 2px; }
+
+/* 方形、小張的封面圖：放在色塊中間，下面寫書名（跟 App 一樣） */
+.cover .icon-title { display: none; }
+.cover.icon { background: var(--fill); display: grid; place-content: center; justify-items: center; gap: 8%; }
+.cover.icon img { width: 62%; height: auto; aspect-ratio: 1; object-fit: contain; border-radius: 22%; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+.cover.icon .icon-title { display: block; color: var(--ink); font-weight: 700; font-size: 12px; line-height: 1.25; text-align: center; padding: 0 6px; max-height: 2.5em; overflow: hidden; }
