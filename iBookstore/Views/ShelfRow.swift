@@ -6,6 +6,7 @@ struct ShelfRow: View {
     let columns: Int
     let onOpen: (RemoteBook, URL) -> Void
     let onMakeSecret: (RemoteBook) -> Void
+    var onNotes: (RemoteBook) -> Void = { _ in }
 
     private let spacing: CGFloat = 18
 
@@ -13,7 +14,7 @@ struct ShelfRow: View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: spacing) {
                 ForEach(books) { book in
-                    BookCell(book: book, onOpen: onOpen, onMakeSecret: onMakeSecret)
+                    BookCell(book: book, onOpen: onOpen, onMakeSecret: onMakeSecret, onNotes: onNotes)
                         .frame(maxWidth: .infinity)
                 }
                 fillers

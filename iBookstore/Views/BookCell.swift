@@ -12,6 +12,7 @@ struct BookCell: View {
     let book: RemoteBook
     let onOpen: (RemoteBook, URL) -> Void
     let onMakeSecret: (RemoteBook) -> Void
+    var onNotes: (RemoteBook) -> Void = { _ in }
 
     var body: some View {
         let status = store.status(of: book)
@@ -127,6 +128,9 @@ struct BookCell: View {
                     store.removeDownload(id: book.id)
                 }
             }
+        }
+        Section {
+            Button("筆記", systemImage: "note.text") { onNotes(book) }
         }
         Section {
             if book.isMarkedSecretByCatalog {

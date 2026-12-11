@@ -71,6 +71,8 @@ struct RemoteBook: Codable, Hashable, Identifiable {
     }
 
     /// 存檔用的副檔名。
+    var isPDF: Bool { fileExtension == "pdf" }
+
     var fileExtension: String {
         if let format, !format.isEmpty { return format.lowercased() }
         let ext = URL(string: url)?.pathExtension.lowercased() ?? ""

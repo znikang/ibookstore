@@ -1,0 +1,22 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main]
+    paths: ['iBookstore/**', 'iBookstore.xcodeproj/**', '.github/workflows/ios-build.yml']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode
+        run: xcodebuild -version
+      - name: iOS Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project iBookstore.xcodeproj -target iBookstore -configuration Debug \
+            -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build | tee build.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log

@@ -19,6 +19,8 @@ struct ShelfView: View {
     @State private var incomingCatalog: String? = nil
     @State private var showCatalogConfirm = false
     @State private var confirmCatalogAfterUnlock = false
+    @State private var reader: ReaderItem? = nil
+    @State private var notesBook: RemoteBook? = nil
 
     private var columns: Int { sizeClass == .regular ? 5 : 3 }
 
@@ -79,6 +81,13 @@ struct ShelfView: View {
                     .environment(vault)
             }
             .quickLookPreview($previewURL)
+            // PDF 用自己的閱讀器（可以手寫、貼便利貼）
+            .fullScreenCover(item: $reader) { item in
+                PDFReaderView(item: item)
+            }
+            .sheet(item: $notesBook) { book in
+                NotesSheet(book: book, version: store.downloadedVersion(of: book.id) ?? book.version)
+            }
             .alert("發生錯誤", isPresented: errorBinding) {
                 Button("好", role: .cancel) {}
             } message: {
@@ -89,12 +98,17 @@ struct ShelfView: View {
                 guard !unlocked else { return }
                 // 上鎖時：關掉正在看的秘密書，也關掉設定頁
                 if let book = previewBook, store.isSecret(book) { previewURL = nil }
+                if let item = reader, store.isSecret(item.book) { reader = nil }
+                if let book = notesBook, store.isSecret(book) { notesBook = nil }
                 if vault.hasPassword { showSettings = false }
             }
             .onOpenURL(perform: handleOpenURL)
             .onChange(of: previewURL) { _, url in
                 if url == nil { previewBook = nil }
-                vault.pausesAutoLock = url != nil
+                vault.pausesAutoLock = url != nil || reader != nil
+            }
+            .onChange(of: reader) { _, item in
+                vault.pausesAutoLock = item != nil || previewURL != nil
             }
         }
     }
@@ -111,7 +125,7 @@ struct ShelfView: View {
                     SectionHeader(title: section.name, count: section.books.count)
                         .id(Self.headerID(section.id))
                     ForEach(Array(rows(of: section.books).enumerated()), id: \.offset) { index, row in
-                        ShelfRow(books: row, columns: columns, onOpen: open, onMakeSecret: makeSecret)
+                        ShelfRow(books: row, columns: columns, onOpen: open, onMakeSecret: makeSecret, onNotes: { notesBook = $0 })
                             .id(Self.rowID(section.id, index))
                     }
                 }
@@ -181,7 +195,11 @@ struct ShelfView: View {
 
     private func open(_ book: RemoteBook, _ url: URL) {
         previewBook = book
-        previewURL = url
+        if book.isPDF || url.pathExtension.lowercased() == "pdf" {
+            reader = ReaderItem(book: book, fileURL: url, version: store.downloadedVersion(of: book.id) ?? book.version)
+        } else {
+            previewURL = url
+        }
     }
 
     /// 相機 App 掃到 ibookstore://setup?catalog=... 會打開 App 並走到這裡。
@@ -196,6 +214,7 @@ struct ShelfView: View {
         }
         showSettings = false
         previewURL = nil
+        reader = nil
         incomingCatalog = catalog
         if vault.hasPassword && !vault.isUnlocked {
             // 有家長密碼時要先解鎖，小孩不能自己換書單
