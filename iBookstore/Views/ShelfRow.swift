@@ -8,7 +8,7 @@ struct ShelfRow: View {
     let onMakeSecret: (RemoteBook) -> Void
     var onNotes: (RemoteBook) -> Void = { _ in }
 
-    private let spacing: CGFloat = 14
+    private let spacing: CGFloat = 10
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,7 +19,7 @@ struct ShelfRow: View {
                 }
                 fillers
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 14)
 
             ShelfPlank()
 
@@ -30,9 +30,9 @@ struct ShelfRow: View {
                 }
                 fillers
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 14)
             .padding(.top, 6)
-            .padding(.bottom, 22)
+            .padding(.bottom, 14)
         }
     }
 
@@ -50,11 +50,11 @@ struct ShelfPlank: View {
         // 跟 App 圖示一樣的扁平木板：上層木色、下層深色邊
         VStack(spacing: 0) {
             Color(red: 150 / 255, green: 100 / 255, blue: 60 / 255)
-                .frame(height: 12)
+                .frame(height: 9)
             Color(red: 110 / 255, green: 70 / 255, blue: 40 / 255)
-                .frame(height: 4)
+                .frame(height: 3)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
     }
 }
 
@@ -65,11 +65,11 @@ private struct BookCaption: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(book.title)
-                .font(.caption.weight(.medium))
+                .font(.system(size: 10, weight: .medium))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
             Text(versionText)
-                .font(.caption2)
+                .font(.system(size: 9))
                 .foregroundStyle(.secondary)
         }
     }

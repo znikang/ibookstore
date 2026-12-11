@@ -39,9 +39,9 @@ struct BookCell: View {
             ZStack {
                 Color.black.opacity(0.35)
                 Image(systemName: "icloud.and.arrow.down")
-                    .font(.title3.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(.white)
-                    .padding(10)
+                    .padding(6)
                     .background(.ultraThinMaterial, in: Circle())
             }
         case .downloading(let progress):
@@ -63,12 +63,12 @@ struct BookCell: View {
                 Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, .orange)
-                    .font(.system(size: 28))
+                    .font(.system(size: 20))
                     .background(Circle().fill(.white).padding(2))
                     .shadow(radius: 2, y: 1)
             }
             .buttonStyle(.plain)
-            .offset(x: 10, y: -10)
+            .offset(x: 7, y: -7)
             .accessibilityLabel("更新到新版本")
         }
     }
@@ -80,9 +80,9 @@ struct BookCell: View {
             Image(systemName: "lock.fill")
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(.white)
-                .padding(5)
+                .padding(3)
                 .background(Color.orange, in: Circle())
-                .padding(6)
+                .padding(4)
         }
     }
 
@@ -164,16 +164,16 @@ struct ProgressRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(.white.opacity(0.3), lineWidth: 4)
+            Circle().stroke(.white.opacity(0.3), lineWidth: 3)
             Circle()
                 .trim(from: 0, to: max(0.03, progress))
-                .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(Int(progress * 100))")
-                .font(.system(size: 10, weight: .bold).monospacedDigit())
+                .font(.system(size: 8, weight: .bold).monospacedDigit())
                 .foregroundStyle(.white)
         }
-        .frame(width: 36, height: 36)
+        .frame(width: 26, height: 26)
         .animation(.linear(duration: 0.15), value: progress)
     }
 }

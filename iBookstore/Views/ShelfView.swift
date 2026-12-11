@@ -22,7 +22,7 @@ struct ShelfView: View {
     @State private var reader: ReaderItem? = nil
     @State private var notesBook: RemoteBook? = nil
 
-    private var columns: Int { sizeClass == .regular ? 7 : 4 }
+    private var columns: Int { sizeClass == .regular ? 10 : 6 }
 
     var body: some View {
         NavigationStack {

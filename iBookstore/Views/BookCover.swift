@@ -4,7 +4,7 @@ import SwiftUI
 struct BookCover: View {
     let book: RemoteBook
 
-    private let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
 
     var body: some View {
         Color.clear
@@ -44,12 +44,12 @@ struct IconCover: View {
                         .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous))
                         .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
                     Text(book.title)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(swatch.text)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 3)
                 }
             }
         }
@@ -96,27 +96,27 @@ private struct GeneratedCover: View {
             .overlay(alignment: .top) {
                 // 書腰：一條細色帶，呼應圖示的簡潔線條
                 swatch.text.opacity(0.18)
-                    .frame(height: 4)
-                    .padding(.top, 14)
+                    .frame(height: 3)
+                    .padding(.top, 9)
             }
             .overlay {
                 VStack(spacing: 6) {
                     Text(book.title)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
                         .multilineTextAlignment(.center)
                         .lineLimit(4)
                         .minimumScaleFactor(0.6)
                     if let author = book.author {
                         Text(author)
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .font(.system(size: 8, weight: .medium, design: .rounded))
                             .opacity(0.85)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
                 }
                 .foregroundStyle(swatch.text)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 24)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 14)
             }
     }
 }
