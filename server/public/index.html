@@ -101,6 +101,17 @@
           <input type="file" id="file-input" hidden>
           <div class="progress" hidden><div></div></div>
         </div>
+
+        <div class="drop zip-drop" id="zip-drop" tabindex="0">
+          <div class="file-icon zip-icon" id="zip-icon">ZIP</div>
+          <div class="drop-text">
+            <strong>ZIP 檔（選填）</strong>
+            <span id="zip-status">拖曳 zip 到這裡，或點一下選擇。Server 不解開，原樣存放。</span>
+            <small>App 同步後可以直接下載這個 zip</small>
+          </div>
+          <input type="file" id="zip-input" accept=".zip" hidden>
+          <div class="progress" hidden><div></div></div>
+        </div>
         <label class="compress-option" id="compress-option" hidden>
           <input type="checkbox" id="compress-upload" checked>
           上傳 PDF 時自動壓縮（圖片降到約 150 dpi，平板閱讀清楚、下載快很多）

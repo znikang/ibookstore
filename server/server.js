@@ -34,6 +34,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
 const MAX_BOOK_MB = Number(process.env.MAX_BOOK_MB) || 500;
+const MAX_ZIP_MB = Number(process.env.MAX_ZIP_MB) || 500;
 const MAX_COVER_MB = 15;
 const HISTORY_KEEP = Number(process.env.HISTORY_KEEP) || 100;
 const SESSION_DAYS = 30;
@@ -48,6 +49,7 @@ const CATALOG_KEY_FILE = path.join(DATA_DIR, '.catalog-key');
 const ENCRYPT_CATALOG = !/^(0|false|no|off)$/i.test(process.env.CATALOG_ENCRYPT || '');
 const FILES_DIR = path.join(DATA_DIR, 'files');
 const BOOKS_DIR = path.join(FILES_DIR, 'books');
+const ZIPS_DIR = path.join(FILES_DIR, 'zips');
 const COVERS_DIR = path.join(FILES_DIR, 'covers');
 const HISTORY_DIR = path.join(DATA_DIR, 'history');
 const TMP_DIR = path.join(DATA_DIR, 'tmp');
@@ -55,10 +57,10 @@ const TMP_DIR = path.join(DATA_DIR, 'tmp');
 const BOOK_EXTENSIONS = new Set([
   'pdf', 'epub', 'txt', 'md', 'rtf', 'html',
   'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'pages', 'numbers', 'key',
-  'png', 'jpg', 'jpeg', 'heic',
+  'png', 'jpg', 'jpeg', 'heic', 'zip',
 ]);
 
-for (const dir of [DATA_DIR, BOOKS_DIR, COVERS_DIR, HISTORY_DIR, TMP_DIR]) {
+for (const dir of [DATA_DIR, BOOKS_DIR, ZIPS_DIR, COVERS_DIR, HISTORY_DIR, TMP_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -234,6 +236,7 @@ function normalizeCatalog(input) {
   if (input.baseURL) out.baseURL = str(input.baseURL, 500, 'baseURL');
   out.categories = categories;
   out.books = books;
+  out.tsv = 'tsv.zip';
   return out;
 }
 
@@ -253,6 +256,8 @@ function normalizeBook(b, catIDs, bookIDs) {
     category,
     version,
     url: str(b.url, 1000, '書檔網址') || '',
+    /** 用戶從後台上傳的 zip：server 不解開，原樣存放，App 同步後直接下載。 */
+    zip: str(b.zip, 1000, 'zip 檔網址'),
     cover: str(b.cover, 1000, '封面網址'),
     format: str(b.format, 16, '格式'),
     size: Number.isFinite(b.size) && b.size >= 0 ? Math.round(b.size) : undefined,
@@ -339,6 +344,92 @@ async function backupCurrent(username, action) {
   }
 }
 
+/**
+ * 產生 ZIP 檔案（store-only，不壓縮）。
+ * 適合文字內容（如 TSV）；二進位大檔建議改用其他工具。
+ * 每 entry: { name, data }，data 為 Buffer。
+ */
+function zipFile(entries) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const e of entries) {
+    const name = Buffer.from(e.name, 'utf8');
+    const data = Buffer.isBuffer(e.data) ? e.data : Buffer.from(String(e.data), 'utf8');
+    const crc = crc32(data);
+    const size = data.length;
+
+    // Local file header
+    const local = Buffer.alloc(30 + name.length + size);
+    local.writeUInt32LE(0x04034b50, 0);      // signature
+    local.writeUInt16LE(20, 4);              // version needed
+    local.writeUInt16LE(0, 6);               // flags
+    local.writeUInt16LE(0, 8);               // compression (store)
+    local.writeUInt16LE(0, 10);              // mod time
+    local.writeUInt16LE(0x2d69, 12);         // mod date (1996-01-01)
+    local.writeUInt32LE(crc, 14);            // crc-32
+    local.writeUInt32LE(size, 18);           // compressed size
+    local.writeUInt32LE(size, 22);           // uncompressed size
+    local.writeUInt16LE(name.length, 26);    // filename length
+    local.writeUInt16LE(0, 28);              // extra field length
+    name.copy(local, 30);
+    data.copy(local, 30 + name.length);
+
+    localParts.push(local);
+
+    // Central directory header
+    const central = Buffer.alloc(46 + name.length);
+    central.writeUInt32LE(0x02014b50, 0);    // signature
+    central.writeUInt16LE(0, 4);             // version made by
+    central.writeUInt16LE(20, 6);            // version needed
+    central.writeUInt16LE(0, 8);             // flags
+    central.writeUInt16LE(0, 10);            // compression
+    central.writeUInt16LE(0, 12);            // mod time
+    central.writeUInt16LE(0x2d69, 14);       // mod date
+    central.writeUInt32LE(crc, 16);          // crc-32
+    central.writeUInt32LE(size, 20);         // compressed size
+    central.writeUInt32LE(size, 24);         // uncompressed size
+    central.writeUInt16LE(name.length, 28);  // filename length
+    central.writeUInt16LE(0, 30);            // extra field length
+    central.writeUInt16LE(0, 32);            // comment length
+    central.writeUInt16LE(0, 34);            // disk number
+    central.writeUInt16LE(0, 36);            // internal attrs
+    central.writeUInt32LE(0, 38);            // external attrs
+    central.writeUInt32LE(offset, 42);       // relative offset
+    name.copy(central, 46);
+
+    centralParts.push(central);
+    offset += local.length;
+  }
+
+  // End of central directory
+  const centralSize = centralParts.reduce((s, b) => s + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);         // signature
+  eocd.writeUInt16LE(0, 4);                  // disk number
+  eocd.writeUInt16LE(0, 6);                  // disk with central dir
+  eocd.writeUInt16LE(entries.length, 8);     // entries on this disk
+  eocd.writeUInt16LE(entries.length, 10);    // total entries
+  eocd.writeUInt32LE(centralSize, 12);       // central dir size
+  eocd.writeUInt32LE(offset, 16);            // central dir offset
+  eocd.writeUInt16LE(0, 20);                 // comment length
+
+  return Buffer.concat([...localParts, ...centralParts, eocd]);
+}
+
+// 書單 also 提供 TSV（tab 分隔書目）下載，包成 zip
+function tsvForCatalog(catalog) {
+  const lines = ['id\ttitle\tauthor\tcategory\tversion\turl\tformat\tsize'];
+  for (const b of catalog.books) {
+    lines.push([
+      b.id, b.title, b.author || '', b.category || '',
+      b.version, b.url, b.format || '', b.size || ''
+    ].join('\t'));
+  }
+  return lines.join('\n') + '\n';
+}
+
 function findBook(catalog, id) {
   const book = catalog.books.find((b) => b.id === id);
   if (!book) throw new HttpError(404, '找不到這本書，可能已被其他人刪除');
@@ -349,7 +440,7 @@ function findBook(catalog, id) {
 function referencedFiles(catalog) {
   const used = new Set();
   for (const b of catalog.books) {
-    for (const u of [b.url, b.cover]) {
+    for (const u of [b.url, b.zip, b.cover]) {
       if (u && u.startsWith('files/')) used.add(u.slice('files/'.length));
     }
   }
@@ -358,7 +449,7 @@ function referencedFiles(catalog) {
 
 async function listStoredFiles() {
   const out = [];
-  for (const [sub, dir] of [['books', BOOKS_DIR], ['covers', COVERS_DIR]]) {
+  for (const [sub, dir] of [['books', BOOKS_DIR], ['zips', ZIPS_DIR], ['covers', COVERS_DIR]]) {
     for (const name of await fsp.readdir(dir)) {
       const stat = await fsp.stat(path.join(dir, name));
       if (stat.isFile()) out.push({ path: `${sub}/${name}`, size: stat.size, modified: stat.mtime.toISOString() });
@@ -564,6 +655,16 @@ function createApp() {
     const published = { ...state.catalog, books: state.catalog.books.filter((b) => b.url) };
     const text = JSON.stringify(published, null, 2);
     res.type('application/json').send(encKey ? JSON.stringify(encryptCatalog(text, encKey)) : text);
+  });
+
+  app.get('/tsv.zip', (req, res) => {
+    const published = { ...state.catalog, books: state.catalog.books.filter((b) => b.url) };
+    const tsv = tsvForCatalog(published);
+    const zip = zipFile([{ name: 'books.tsv', data: tsv }]);
+    res.set('Content-Type', 'application/zip');
+    res.set('Content-Disposition', 'attachment; filename="books.tsv.zip"');
+    res.set('Cache-Control', 'public, max-age=30, must-revalidate');
+    res.send(zip);
   });
 
   app.use('/files', express.static(FILES_DIR, {
@@ -817,6 +918,46 @@ function createApp() {
       await fsp.unlink(tmp).catch(() => {});
       await fsp.unlink(`${tmp}.gs.pdf`).catch(() => {});
     }
+  });
+
+  // ---- zip：用戶從後台上傳，server 不解開，原樣存到 files/zips/
+  app.post('/api/books/:id/zip', upload(MAX_ZIP_MB), async (req, res) => {
+    let compression = null;
+    await withUploadedFile(req, async (file) => {
+      const ext = path.extname(Buffer.from(file.originalname, 'latin1').toString('utf8')).slice(1).toLowerCase();
+      if (ext !== 'zip') throw new HttpError(400, '只接受 .zip 檔');
+      if ((await readHead(file.path, 4)).toString('latin1') !== 'PK\x03\x04') {
+        throw new HttpError(400, '這不是有效的 ZIP 檔');
+      }
+      const requested = String(req.body?.version || '').trim();
+      if (requested && !VERSION_RE.test(requested)) throw new HttpError(400, '版本號格式錯誤（例如 1.0、2.1.3）');
+      findBook(state.catalog, req.params.id);
+      const size = (await fsp.stat(file.path)).size;
+      await mutate(req.user, `上傳 zip ${req.params.id}`, async (c) => {
+        const book = findBook(c, req.params.id);
+        const version = requested || book.version;
+        let name = `${safeName(book.id)}-v${safeName(version)}.zip`;
+        if (fs.existsSync(path.join(ZIPS_DIR, name))) {
+          name = `${safeName(book.id)}-v${safeName(version)}-${crypto.randomBytes(3).toString('hex')}.zip`;
+        }
+        await fsp.rename(file.path, path.join(ZIPS_DIR, name));
+        book.zip = `files/zips/${name}`;
+        book.version = version;
+        book.size = size;
+      });
+    });
+    res.json({ ...snapshot(), compression });
+  });
+
+  app.delete('/api/books/:id/zip', async (req, res) => {
+    await mutate(req.user, `移除 zip ${req.params.id}`, (c) => {
+      const book = findBook(c, req.params.id);
+      if (book.zip?.startsWith('files/zips/')) {
+        fs.unlinkSync(path.join(DATA_DIR, book.zip));
+      }
+      delete book.zip;
+    });
+    res.json(snapshot());
   });
 
   app.post('/api/books/:id/cover', upload(MAX_COVER_MB), async (req, res) => {

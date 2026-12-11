@@ -344,6 +344,18 @@ function currentBook() {
 
 function renderDrawerFiles() {
   const book = currentBook() || { id: F.id.value || F.title.value, title: F.title.value, author: F.author.value };
+  // zip 狀態
+  const zipIcon = $('#zip-icon');
+  const zipStatus = $('#zip-status');
+  if (book.zip) {
+    zipIcon.textContent = 'ZIP';
+    zipIcon.classList.add('has-file');
+    zipStatus.innerHTML = `<a href="${esc(fileURL(book.zip))}" target="_blank" rel="noopener">開啟 zip</a> · <button type="button" class="link" id="zip-remove">移除</button>`;
+  } else {
+    zipIcon.textContent = 'ZIP';
+    zipIcon.classList.remove('has-file');
+    zipStatus.textContent = '拖曳 zip 到這裡，或點一下選擇。Server 不解開，原樣存放。';
+  }
   $('#cover-preview').innerHTML = coverHTML({ ...book, title: F.title.value || book.title, author: F.author.value }, editing.pendingCoverURL);
   $('#cover-remove').hidden = !(currentBook()?.cover);
 
@@ -542,7 +554,39 @@ $('#cover-remove').addEventListener('click', async (e) => {
   }
 });
 
+// zip 移除：在 zip-status 內顯示「移除 zip」連結
+$('#zip-status').addEventListener('click', async (e) => {
+  if (e.target.id !== 'zip-remove') return;
+  const book = currentBook();
+  if (!book) return;
+  try {
+    setSnap(await api('DELETE', `/api/books/${encodeURIComponent(book.id)}/zip`));
+    renderDrawerFiles();
+    toast('已移除 zip');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
 let stagedBookFile = null;
+setupDrop('#zip-drop', '#zip-input', async (file) => {
+  if (!/\.zip$/i.test(file.name)) { toast('請選擇 .zip 檔', 'error'); return; }
+  const book = currentBook();
+  if (!book) { toast('先儲存書本，再上傳 zip', 'error'); return; }
+  const zone = $('#zip-drop');
+  zone.classList.add('disabled');
+  try {
+    setSnap(await uploadFile(`/api/books/${encodeURIComponent(book.id)}/zip`, file, {}, (p) => setProgress('#zip-drop', p)));
+    renderDrawerFiles();
+    toast('已上傳 zip');
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    zone.classList.remove('disabled');
+    setProgress('#zip-drop', null);
+  }
+});
+
 setupDrop('#file-drop', '#file-input', (file) => {
   if (file.size > maxBookMB * 1024 * 1024) { toast(`檔案太大（上限 ${maxBookMB} MB）`, 'error'); return; }
   const book = currentBook();

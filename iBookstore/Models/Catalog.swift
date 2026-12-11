@@ -23,6 +23,8 @@ struct RemoteBook: Codable, Hashable, Identifiable {
     var version: String
     /// 書檔網址，可以是絕對網址，也可以是相對於書單 JSON 的路徑。
     var url: String
+    /// 用戶從後台上傳的 zip（server 不解開）。App 同步後直接下載這個檔。
+    var zip: String?
     /// 封面圖片網址（選填，同樣可用相對路徑）。
     var cover: String?
     /// 副檔名，例如 "pdf"、"txt"、"epub"。沒填就從網址推斷。
@@ -37,7 +39,7 @@ struct RemoteBook: Codable, Hashable, Identifiable {
     var isMarkedSecretByCatalog: Bool { secret ?? false }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, author, category, version, url, cover, format, size, summary, secret
+        case id, title, author, category, version, url, zip, cover, format, size, summary, secret
     }
 
     init(from decoder: Decoder) throws {
@@ -48,6 +50,7 @@ struct RemoteBook: Codable, Hashable, Identifiable {
         category = try c.decodeLossyString(forKey: .category)
         version = try c.decodeLossyString(forKey: .version) ?? "1"
         url = try c.decode(String.self, forKey: .url)
+        zip = try c.decodeIfPresent(String.self, forKey: .zip)
         cover = try c.decodeIfPresent(String.self, forKey: .cover)
         format = try c.decodeIfPresent(String.self, forKey: .format)
         size = try? c.decodeIfPresent(Int64.self, forKey: .size)
@@ -59,6 +62,7 @@ struct RemoteBook: Codable, Hashable, Identifiable {
     func resolved(against base: URL) -> RemoteBook {
         var copy = self
         copy.url = Self.absolute(url, base: base) ?? url
+        if let zip { copy.zip = Self.absolute(zip, base: base) }
         if let cover { copy.cover = Self.absolute(cover, base: base) }
         return copy
     }
