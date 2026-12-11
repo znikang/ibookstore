@@ -31,8 +31,8 @@ struct ShelfRow: View {
                 fillers
             }
             .padding(.horizontal, 14)
-            .padding(.top, 6)
-            .padding(.bottom, 14)
+            .padding(.top, 3)
+            .padding(.bottom, 4)
         }
     }
 

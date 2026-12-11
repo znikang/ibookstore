@@ -289,9 +289,9 @@ private struct SectionHeader: View {
             Text("\(count) 本").font(.footnote).foregroundStyle(.secondary)
             Spacer()
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 22)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 6)
     }
 }
 
