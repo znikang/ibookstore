@@ -387,6 +387,102 @@ function imageType(head) {
   return null;
 }
 
+// ---------------------------------------------------------------- Apple CgBI PNG
+//
+// 從 iPhone App 套件拿出來的圖示（例如 AppIcon60x60@2x.png）是蘋果自己的「壓縮 PNG」：
+// 多一個 CgBI 區塊、像素是 BGRA 且預乘透明度、壓縮資料沒有 zlib 標頭。
+// iPhone 看得懂，但瀏覽器看不懂，所以上傳時轉成標準 PNG。
+
+const zlib = require('zlib');
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, 'latin1');
+  data.copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+}
+
+/** 是 CgBI PNG 就轉成標準 PNG（RGBA），不是就回傳 null */
+function normalizeAppleCgbiPng(buf) {
+  const SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buf.length < 16 || !buf.subarray(0, 8).equals(SIG) || buf.toString('latin1', 12, 16) !== 'CgBI') return null;
+
+  let pos = 8, ihdr = null;
+  const idat = [];
+  const keep = [];
+  while (pos + 12 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString('latin1', pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    pos += 12 + len;
+    if (type === 'CgBI') continue;
+    if (type === 'IHDR') ihdr = Buffer.from(data);
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    else if (['tEXt', 'iTXt', 'zTXt', 'gAMA', 'sRGB', 'pHYs'].includes(type)) keep.push(pngChunk(type, data));
+  }
+  if (!ihdr) throw new Error('PNG 缺少 IHDR');
+  const width = ihdr.readUInt32BE(0), height = ihdr.readUInt32BE(4);
+  const depth = ihdr[8], colorType = ihdr[9], interlace = ihdr[12];
+  if (depth !== 8 || colorType !== 6 || interlace !== 0) throw new Error('不支援這種 iPhone 圖示格式');
+
+  const raw = zlib.inflateRawSync(Buffer.concat(idat));
+  const stride = width * 4;
+  if (raw.length < (stride + 1) * height) throw new Error('PNG 資料不完整');
+  const pixels = Buffer.alloc(stride * height);
+  // 還原每一列的 PNG 過濾
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const row = pixels.subarray(y * stride, (y + 1) * stride);
+    const prev = y > 0 ? pixels.subarray((y - 1) * stride, y * stride) : null;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= 4 ? row[x - 4] : 0;
+      const b = prev ? prev[x] : 0;
+      const c = prev && x >= 4 ? prev[x - 4] : 0;
+      let v = line[x];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      row[x] = v & 0xff;
+    }
+  }
+  // BGRA（預乘）→ RGBA
+  const out = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    out[y * (stride + 1)] = 0;
+    for (let x = 0; x < width; x++) {
+      const i = y * stride + x * 4, o = y * (stride + 1) + 1 + x * 4;
+      const B = pixels[i], G = pixels[i + 1], R = pixels[i + 2], A = pixels[i + 3];
+      const un = (v) => (A === 0 ? 0 : Math.min(255, Math.round((v * 255) / A)));
+      out[o] = un(R); out[o + 1] = un(G); out[o + 2] = un(B); out[o + 3] = A;
+    }
+  }
+  return Buffer.concat([SIG, pngChunk('IHDR', ihdr), ...keep, pngChunk('IDAT', zlib.deflateSync(out)), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
 async function sha1File(file) {
   const hash = crypto.createHash('sha1');
   for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
@@ -727,6 +823,15 @@ function createApp() {
     await withUploadedFile(req, async (file) => {
       const type = imageType(await readHead(file.path, 16));
       if (!type) throw new HttpError(400, '封面只支援 PNG、JPEG、WebP 圖片');
+      if (type === 'png' && (await readHead(file.path, 16)).toString('latin1', 12, 16) === 'CgBI') {
+        let fixed;
+        try {
+          fixed = normalizeAppleCgbiPng(await fsp.readFile(file.path));
+        } catch (err) {
+          throw new HttpError(400, `這張 iPhone 圖示轉換失敗：${err.message}。請先用「預覽程式」另存成 PNG 再上傳`);
+        }
+        if (fixed) await fsp.writeFile(file.path, fixed);
+      }
       const digest = (await sha1File(file.path)).slice(0, 10);
       await mutate(req.user, `上傳封面 ${req.params.id}`, async (c) => {
         const book = findBook(c, req.params.id);
@@ -918,4 +1023,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { compressPdf, createApp, loadCatalog, bumpVersion, slugify, normalizeCatalog, encryptCatalog, decryptCatalog };
+module.exports = { compressPdf, normalizeAppleCgbiPng, createApp, loadCatalog, bumpVersion, slugify, normalizeCatalog, encryptCatalog, decryptCatalog };
