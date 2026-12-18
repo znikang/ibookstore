@@ -1,0 +1,10 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	# 書檔可能很大，放寬上傳大小（要和 .env 的 MAX_BOOK_MB 配合）
+	request_body {
+		max_size 1GB
+	}
+
+	reverse_proxy app:8080
+}

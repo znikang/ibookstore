@@ -1,0 +1,28 @@
+# 用 Cloudflare Tunnel 對外（不用開 port、不用固定 IP、不用自己弄 HTTPS 憑證）
+#
+# 1. Cloudflare 後台建立 Tunnel，把 token 填到 .env 的 TUNNEL_TOKEN
+# 2. Tunnel 的 Published application：Service 填 http://app:8080
+# 3. docker compose -f docker-compose.cloudflare.yml up -d
+#
+# 詳細步驟見 README.md「Cloudflare Tunnel」一節。
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+    expose:
+      - "8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?請在 .env 填入 TUNNEL_TOKEN}
+    depends_on:
+      - app

@@ -1,0 +1,16 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# 書單伺服器
+server/node_modules/
+server/data/
+server/.env
+
+# App Store 上架用的截圖與素材（只留在本機）
+/up/

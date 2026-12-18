@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>I我家書架 – 設定書單</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin: 20px 0; }
+  .host { font-family: ui-monospace, Menlo, monospace; font-size: 15px; word-break: break-all; background: #f4efe7; padding: 8px 10px; border-radius: 8px; }
+  .btn { display: block; text-align: center; padding: 14px; border-radius: 12px; font-weight: 600; text-decoration: none; margin-top: 12px; }
+  .btn.primary { background: #2b2520; color: #fff; }
+  .btn.secondary { background: #f0b43c; color: #2b2520; }
+  .small { font-size: 13px; color: #6b6259; line-height: 1.6; }
+  .bad { color: #b3261e; }
+</style>
+</head>
+<body>
+<main>
+<div class="hero">
+  <img src="../icon.png" alt="" width="80" height="80">
+  <div>
+    <h1>設定 I我家書架</h1>
+    <p class="meta">這是 I我家書架 的書單設定連結。</p>
+  </div>
+</div>
+
+<div class="card" id="ok" hidden>
+  <p>要設定的書單在：</p>
+  <p class="host" id="host"></p>
+  <a class="btn primary" id="open">用 I我家書架 打開</a>
+  <a class="btn secondary" href="https://apps.apple.com/tw/app/id6844880134">還沒安裝？到 App Store 下載</a>
+  <p class="small">安裝好之後，回到這一頁按「用 I我家書架 打開」，或再掃一次 QR Code，書單就會自動設定好。</p>
+</div>
+
+<div class="card" id="bad" hidden>
+  <p class="bad">這個連結少了書單網址，請跟家人重新拿一次設定 QR Code。</p>
+  <a class="btn secondary" href="https://apps.apple.com/tw/app/id6844880134">到 App Store 下載 I我家書架</a>
+</div>
+
+<p class="small">如果你已經裝了 App，通常掃 QR Code 會直接打開 App，不會看到這一頁；在 LINE 等 App 裡點連結時，請按「用 I我家書架 打開」。</p>
+<p class="small"><a href="../">I我家書架 支援頁</a> · <a href="../privacy.html">隱私權政策</a></p>
+</main>
+<script>
+  // 書單網址在 # 後面的 catalog=（不會送到伺服器）；也接受舊的 ?catalog=。
+  // 可能帶有 #k= 解密金鑰，所以畫面上只顯示主機名稱。
+  const catalog = new URLSearchParams(location.hash.slice(1)).get('catalog')
+    || new URLSearchParams(location.search).get('catalog');
+  let url = null;
+  try { url = catalog ? new URL(catalog) : null; } catch { url = null; }
+  if (url && /^https?:$/.test(url.protocol)) {
+    document.getElementById('host').textContent = url.host + url.pathname;
+    document.getElementById('open').href = 'ibookstore://setup?catalog=' + encodeURIComponent(catalog);
+    document.getElementById('ok').hidden = false;
+  } else {
+    document.getElementById('bad').hidden = false;
+  }
+</script>
+</body>
+</html>
